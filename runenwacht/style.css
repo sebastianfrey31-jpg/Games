@@ -81,3 +81,64 @@ html, body {
   position: absolute; top: 40%; left: 10%; right: 10%; text-align: center;
   font-size: 18px; color: #ffb3a3;
 }
+
+/* ---------- Schritt 2: Kampf ---------- */
+#labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+
+.bar { position: absolute; left: 0; top: 0; display: flex; gap: 2px; padding: 2px; border-radius: 3px; background: rgba(0, 0, 0, 0.55); }
+.bar span { width: 9px; height: 6px; border-radius: 1px; background: #333; }
+.bar.hero span.on { background: #7fcf6b; }
+.bar.enemy span.on { background: #ff5a48; }
+.bar.hunker { outline: 2px solid #6fc3ff; }
+
+.float { position: absolute; left: 0; top: 0; font-size: 22px; font-weight: bold; white-space: nowrap; text-shadow: 0 2px 6px #000; }
+.float.hit { color: #ffdf8a; }
+.float.crit { color: #ffae3a; font-size: 26px; }
+.float.miss { color: #c9c9c9; }
+.float.info { color: #9fd0ff; font-size: 18px; }
+
+#action-bar {
+  position: absolute; left: 50%; bottom: 140px; transform: translateX(-50%);
+  display: none; gap: 8px;
+}
+#action-bar.show { display: flex; }
+#action-bar button, .tp-buttons button {
+  pointer-events: auto; cursor: pointer; font: inherit; font-size: 15px;
+  padding: 10px 16px; border-radius: 8px; color: #e9e3d3;
+  background: rgba(20, 26, 40, 0.9); border: 2px solid #5a5446;
+}
+#action-bar button:hover:not(:disabled), .tp-buttons button:hover { border-color: #f1d48a; }
+#action-bar button:disabled { opacity: 0.4; cursor: default; }
+kbd { font-family: inherit; font-size: 12px; padding: 1px 5px; border-radius: 3px; background: #3b3a35; margin-right: 4px; }
+
+#target-panel {
+  position: absolute; right: 12px; top: 60px; width: 260px;
+  padding: 12px 14px; border-radius: 10px;
+  background: rgba(14, 18, 28, 0.92); border: 2px solid #a8433a;
+  display: none;
+}
+#target-panel.show { display: block; }
+#tp-title { font-size: 15px; color: #f1d48a; margin-bottom: 6px; }
+.tp-main { display: flex; align-items: center; justify-content: space-between; }
+#tp-chance { font-size: 44px; font-weight: bold; color: #ff8a6b; line-height: 1; }
+.tp-sub { font-size: 12px; color: #b8ae96; }
+.tp-side { text-align: right; font-size: 14px; line-height: 1.6; }
+#tp-parts { list-style: none; padding: 0; margin: 10px 0 6px; font-size: 13px; }
+#tp-parts li { display: flex; justify-content: space-between; border-top: 1px solid #2c2f3a; padding: 3px 0; }
+#tp-parts .neg { color: #ff8a6b; }
+#tp-parts .pos { color: #9fe08a; }
+#tp-count { font-size: 12px; color: #b8ae96; min-height: 14px; }
+.tp-buttons { display: flex; gap: 6px; margin-top: 8px; }
+.tp-buttons button { flex: 1; font-size: 13px; padding: 8px 6px; }
+#tp-fire { background: #8a2f26; border-color: #d0604f; }
+
+#victory {
+  position: absolute; top: 30%; left: 50%; transform: translateX(-50%);
+  text-align: center; padding: 24px 32px; border-radius: 12px;
+  background: rgba(14, 18, 28, 0.92); border: 2px solid #f1d48a;
+  display: none;
+}
+#victory.show { display: block; pointer-events: auto; }
+.v-title { font-size: 42px; color: #f1d48a; letter-spacing: 3px; }
+.v-text { margin: 8px 0 16px; }
+#restart { cursor: pointer; font: inherit; font-size: 16px; padding: 10px 20px; border-radius: 8px; background: #e2b955; border: 2px solid #f6dc95; color: #1b1408; }

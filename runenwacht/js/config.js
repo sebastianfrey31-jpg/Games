@@ -46,12 +46,34 @@ RW.TILE_TYPES = {
 };
 
 // Klassen der Runenwacht. mobility = Felder pro Aktionspunkt
+// attack: aim = Grundtrefferchance, range = Reichweite in Feldern, dmg = Schaden [min, max]
 RW.CLASSES = {
-  knight: { label: 'Ritter',        color: 0x8fa8c8, mobility: 5, hp: 7 },
-  archer: { label: 'Bogenschützin', color: 0x5f9e4f, mobility: 6, hp: 5 },
-  mage:   { label: 'Magier',        color: 0x8a5cc7, mobility: 5, hp: 4 },
-  priest: { label: 'Priesterin',    color: 0xe8d9a8, mobility: 5, hp: 5 },
+  knight: { label: 'Ritter', color: 0x8fa8c8, mobility: 5, hp: 7,
+    attack: { name: 'Schwerthieb', melee: true, range: 1.5, aim: 90, crit: 15, dmg: [3, 5] } },
+  archer: { label: 'Bogenschützin', color: 0x5f9e4f, mobility: 6, hp: 5,
+    attack: { name: 'Pfeilschuss', range: 13, aim: 75, crit: 20, dmg: [2, 4], projectile: 'arrow' } },
+  mage: { label: 'Magier', color: 0x8a5cc7, mobility: 5, hp: 4,
+    attack: { name: 'Arkaner Blitz', range: 9, aim: 70, crit: 10, dmg: [2, 4], projectile: 'bolt' } },
+  priest: { label: 'Priesterin', color: 0xe8d9a8, mobility: 5, hp: 5,
+    attack: { name: 'Heiliges Licht', range: 8, aim: 65, crit: 10, dmg: [1, 3], projectile: 'light' } },
 };
+
+// Gegnertypen (handeln ab Schritt 3)
+RW.ENEMY_TYPES = {
+  skeleton: { label: 'Skelett', color: 0xd9d4c3, mobility: 5, hp: 3 },
+  orc:      { label: 'Ork-Krieger', color: 0x5d8a3a, mobility: 5, hp: 6 },
+  goblin:   { label: 'Goblin-Schütze', color: 0x8a9a3a, mobility: 6, hp: 3 },
+};
+
+// Gegner der ersten Mission: x/z = Feld auf der Karte
+RW.ENEMIES = [
+  { name: 'Skelett', cls: 'skeleton', x: 5, z: 3 },
+  { name: 'Skelett', cls: 'skeleton', x: 8, z: 4 },
+  { name: 'Ork-Krieger', cls: 'orc', x: 12, z: 3 },
+  { name: 'Ork-Krieger', cls: 'orc', x: 6, z: 7 },
+  { name: 'Goblin-Schütze', cls: 'goblin', x: 15, z: 5 },
+  { name: 'Goblin-Schütze', cls: 'goblin', x: 17, z: 5 },
+];
 
 RW.HEROES = [
   { name: 'Aldric', cls: 'knight' },

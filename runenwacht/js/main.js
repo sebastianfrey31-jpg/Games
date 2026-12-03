@@ -7,15 +7,11 @@
 
   const $ = (id) => document.getElementById(id);
 
-  function showError(text) {
-    $('error').textContent = text;
-  }
-
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true });
   } catch (e) {
-    showError('WebGL wird von diesem Browser nicht unterstützt. Runenwacht braucht WebGL.');
+    $('error').textContent = 'WebGL wird von diesem Browser nicht unterstützt. Runenwacht braucht WebGL.';
     return;
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -36,12 +32,7 @@
   sun.position.set(-18, 30, 12);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -26;
-  sun.shadow.camera.right = 26;
-  sun.shadow.camera.top = 26;
-  sun.shadow.camera.bottom = -26;
-  sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = 80;
+  Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 80 });
   sun.shadow.bias = -0.0005;
   scene.add(sun);
 
@@ -51,11 +42,13 @@
   // ---------- Einheiten ----------
   const heroes = RW.HEROES.map((def, i) => {
     const s = map.spawns[i];
-    return new RW.Unit(def, map, scene, s.x, s.z);
+    return new RW.Unit(def, map, scene, s.x, s.z, 'hero');
   });
+  let enemies = RW.ENEMIES.map((def) => new RW.Unit(def, map, scene, def.x, def.z, 'enemy'));
+  const dyingUnits = [];
 
   function unitAt(x, z) {
-    return heroes.find((u) => u.x === x && u.z === z) || null;
+    return heroes.find((u) => u.x === x && u.z === z) || enemies.find((u) => u.x === x && u.z === z) || null;
   }
 
   // ---------- Markierungen ----------
@@ -66,12 +59,11 @@
   const rangeGroup = new THREE.Group();
   scene.add(rangeGroup);
 
-  const cursorGeo = new THREE.BufferGeometry().setFromPoints([
+  const cursorMat = new THREE.LineBasicMaterial({ color: 0xffffff, toneMapped: false });
+  const cursor = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([
     new THREE.Vector3(-0.95, 0, -0.95), new THREE.Vector3(0.95, 0, -0.95),
     new THREE.Vector3(0.95, 0, 0.95), new THREE.Vector3(-0.95, 0, 0.95),
-  ]);
-  const cursorMat = new THREE.LineBasicMaterial({ color: 0xffffff, toneMapped: false });
-  const cursor = new THREE.LineLoop(cursorGeo, cursorMat);
+  ]), cursorMat);
   cursor.visible = false;
   scene.add(cursor);
 
@@ -85,13 +77,24 @@
   const coverFull = new THREE.MeshBasicMaterial({ color: 0x6fc3ff, transparent: true, opacity: 0.85 });
   const coverHalf = new THREE.MeshBasicMaterial({ color: 0xb8e1ff, transparent: true, opacity: 0.7 });
 
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.62, 0.78, 32).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: 0xf1d48a, transparent: true, opacity: 0.9, depthWrite: false })
-  );
-  ring.position.y = 0.04;
-  ring.visible = false;
-  scene.add(ring);
+  function makeRing(color) {
+    const r = new THREE.Mesh(
+      new THREE.RingGeometry(0.62, 0.78, 32).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false })
+    );
+    r.position.y = 0.04;
+    r.visible = false;
+    scene.add(r);
+    return r;
+  }
+  const ring = makeRing(0xf1d48a);
+  const targetRing = makeRing(0xff4a3a);
+
+  const aimLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xff6b5a, toneMapped: false }));
+  aimLine.visible = false;
+  scene.add(aimLine);
+
+  const projectiles = [];
 
   // ---------- Spielzustand ----------
   let turn = 1;
@@ -99,6 +102,9 @@
   let reach = null;
   let busy = false;
   let hoverTile = null;
+  let mode = 'move';
+  let targeting = null; // { list, idx }
+  let gameOver = false;
 
   function clearGroup(g) {
     while (g.children.length) g.remove(g.children[0]);
@@ -111,18 +117,17 @@
 
   function showRange() {
     clearGroup(rangeGroup);
-    if (!selected || !reach) return;
+    if (!selected || !reach || mode !== 'move') return;
     reach.dist.forEach((d, k) => {
       if (d === 0) return;
-      const x = k % map.w;
-      const z = Math.floor(k / map.w);
       const tile = new THREE.Mesh(flatPlane, d <= selected.mobility + 1e-6 ? matOne : matTwo);
-      tile.position.copy(map.toWorld(x, z, 0.03));
+      tile.position.copy(map.toWorld(k % map.w, Math.floor(k / map.w), 0.03));
       rangeGroup.add(tile);
     });
   }
 
   function select(unit, focusCamera) {
+    if (mode === 'target') exitTarget(true);
     selected = unit;
     reach = unit && unit.ap > 0 ? computeReach(unit) : null;
     showRange();
@@ -140,6 +145,13 @@
     select(null);
   }
 
+  function hideMoveHelpers() {
+    clearGroup(rangeGroup);
+    clearGroup(pathGroup);
+    clearGroup(coverGroup);
+    cursor.visible = false;
+  }
+
   function moveSelected(x, z) {
     const cost = RW.costTo(reach, x, z);
     if (!isFinite(cost) || cost === 0) return;
@@ -147,12 +159,10 @@
     if (!path.length) return;
     const unit = selected;
     unit.ap -= cost <= unit.mobility + 1e-6 ? 1 : 2;
+    unit.hunkered = false;
     busy = true;
     reach = null;
-    clearGroup(rangeGroup);
-    clearGroup(pathGroup);
-    clearGroup(coverGroup);
-    cursor.visible = false;
+    hideMoveHelpers();
     updateHud();
     unit.startMove(path, () => {
       busy = false;
@@ -162,18 +172,170 @@
   }
 
   function endTurn() {
-    if (busy) return;
+    if (busy || gameOver) return;
+    if (mode === 'target') exitTarget(true);
     turn++;
-    heroes.forEach((u) => { u.ap = 2; });
+    heroes.forEach((u) => { u.ap = 2; u.hunkered = false; });
     showBanner('Runde ' + turn);
     selectNext(true);
+  }
+
+  // ---------- Angriff ----------
+  function targetsFor(hero) {
+    return enemies
+      .map((e) => ({ e, info: RW.hitChance(map, hero, e) }))
+      .filter((t) => t.info.ok)
+      .sort((a, b) => b.info.chance - a.info.chance);
+  }
+
+  function enterTarget(preferred) {
+    if (!selected || selected.ap <= 0 || busy) return;
+    const list = targetsFor(selected);
+    if (!list.length) {
+      flashHint('Kein Gegner in Reichweite und Sicht');
+      return;
+    }
+    mode = 'target';
+    let idx = preferred ? list.findIndex((t) => t.e === preferred) : 0;
+    if (idx < 0) idx = 0;
+    targeting = { list, idx };
+    hideMoveHelpers();
+    $('tile-info').textContent = '';
+    showTarget();
+  }
+
+  function exitTarget(silent) {
+    mode = 'move';
+    targeting = null;
+    targetRing.visible = false;
+    aimLine.visible = false;
+    $('target-panel').classList.remove('show');
+    if (!silent) {
+      if (selected) rig.focus(selected.mesh.position);
+      showRange();
+      updateHud();
+    }
+  }
+
+  function cycleTarget(dir) {
+    if (!targeting) return;
+    const n = targeting.list.length;
+    targeting.idx = (targeting.idx + dir + n) % n;
+    showTarget();
+  }
+
+  function showTarget() {
+    const { e, info } = targeting.list[targeting.idx];
+    selected.faceTo(e.x, e.z);
+    targetRing.visible = true;
+    targetRing.position.set(e.mesh.position.x, 0.05, e.mesh.position.z);
+    aimLine.geometry.setFromPoints([selected.mesh.position.clone().setY(1.2), e.mesh.position.clone().setY(1.1)]);
+    aimLine.visible = true;
+    rig.focus(selected.mesh.position.clone().lerp(e.mesh.position, 0.5));
+
+    $('tp-title').textContent = selected.attack.name + ' → ' + e.name;
+    $('tp-chance').textContent = info.chance + '%';
+    $('tp-crit').textContent = 'Krit ' + info.crit + '%';
+    $('tp-dmg').textContent = 'Schaden ' + info.dmg[0] + '–' + info.dmg[1];
+    const list = $('tp-parts');
+    list.textContent = '';
+    info.parts.forEach((p) => {
+      const li = document.createElement('li');
+      const a = document.createElement('span');
+      a.textContent = p.label;
+      const b = document.createElement('span');
+      b.textContent = (p.value > 0 && p.label !== 'Zielen' ? '+' : '') + p.value;
+      b.className = p.value < 0 ? 'neg' : 'pos';
+      li.append(a, b);
+      list.appendChild(li);
+    });
+    $('tp-count').textContent = targeting.list.length > 1
+      ? 'Ziel ' + (targeting.idx + 1) + '/' + targeting.list.length + ' · Tab wechseln' : '';
+    $('target-panel').classList.add('show');
+    updateHud();
+  }
+
+  function fire() {
+    if (mode !== 'target' || busy) return;
+    const hero = selected;
+    const { e: target, info } = targeting.list[targeting.idx];
+    const result = RW.rollAttack(info);
+    exitTarget(true);
+    busy = true;
+    hero.ap = 0;
+    hero.hunkered = false;
+    hero.faceTo(target.x, target.z);
+    updateHud();
+
+    const done = () => resolveAttack(target, result);
+    if (hero.attack.melee) {
+      hero.lunge(target, done);
+    } else {
+      const from = hero.mesh.position.clone().setY(1.2);
+      let to = target.mesh.position.clone().setY(1.1);
+      if (!result.hit) {
+        const dir = to.clone().sub(from).normalize();
+        const side = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar((Math.random() < 0.5 ? -1 : 1) * 1.1);
+        to = to.add(side).addScaledVector(dir, 3);
+      }
+      const mesh = RW.makeProjectile(hero.attack.projectile);
+      mesh.position.copy(from);
+      mesh.lookAt(to);
+      scene.add(mesh);
+      projectiles.push({ mesh, from, to, t: 0, dur: Math.max(0.25, from.distanceTo(to) / 28), onDone: done });
+    }
+  }
+
+  function resolveAttack(target, result) {
+    if (!result.hit) {
+      floatText(target.headPos, 'Verfehlt', 'miss');
+    } else {
+      target.hp = Math.max(0, target.hp - result.dmg);
+      floatText(target.headPos, (result.crit ? 'Kritisch! ' : '') + '−' + result.dmg, result.crit ? 'crit' : 'hit');
+      if (target.hp <= 0) {
+        enemies = enemies.filter((u) => u !== target);
+        dyingUnits.push(target);
+        removeLabel(target);
+        target.die(() => {
+          const i = dyingUnits.indexOf(target);
+          if (i >= 0) dyingUnits.splice(i, 1);
+        });
+      } else {
+        target.flinch();
+      }
+    }
+    updateHud();
+    setTimeout(() => {
+      busy = false;
+      if (!enemies.length) { victory(); return; }
+      selectNext();
+    }, 900);
+  }
+
+  function hunker() {
+    if (!selected || selected.ap <= 0 || busy || gameOver) return;
+    if (mode === 'target') exitTarget(true);
+    selected.hunkered = true;
+    selected.ap = 0;
+    floatText(selected.headPos, 'Abgeduckt', 'info');
+    selectNext();
+  }
+
+  function victory() {
+    gameOver = true;
+    select(null);
+    $('victory').classList.add('show');
   }
 
   // ---------- Hover: Pfad, Cursor, Deckung ----------
   function updateHover() {
     clearGroup(pathGroup);
     clearGroup(coverGroup);
-    if (!hoverTile || busy) { cursor.visible = false; $('tile-info').textContent = ''; return; }
+    if (!hoverTile || busy || mode !== 'move' || gameOver) {
+      cursor.visible = false;
+      if (mode !== 'target') $('tile-info').textContent = '';
+      return;
+    }
     const { x, z } = hoverTile;
     cursor.visible = true;
     cursor.position.copy(map.toWorld(x, z, 0.06));
@@ -183,10 +345,19 @@
     let info = t.name;
     if (t.cover === 2) info += ' – volle Deckung';
     else if (t.cover === 1) info += ' – halbe Deckung';
-    if (unit) info = unit.name + ' (' + unit.info.label + ')';
 
     const cost = reach ? RW.costTo(reach, x, z) : Infinity;
-    if (unit) {
+    if (unit && unit.side === 'enemy') {
+      info = unit.name + ' · ' + unit.hp + '/' + unit.maxHp + ' LP';
+      if (selected && selected.ap > 0) {
+        const hc = RW.hitChance(map, selected, unit);
+        info += hc.ok ? ' · Treffer ' + hc.chance + '% – klicken zum Angreifen' : ' · ' + hc.reason;
+        cursorMat.color.setHex(hc.ok ? COLOR_BAD : 0x888888);
+      } else {
+        cursorMat.color.setHex(COLOR_BAD);
+      }
+    } else if (unit) {
+      info = unit.name + ' (' + unit.info.label + ') · ' + unit.hp + '/' + unit.maxHp + ' LP';
       cursorMat.color.setHex(0xf1d48a);
     } else if (selected && isFinite(cost) && cost > 0) {
       const one = cost <= selected.mobility + 1e-6;
@@ -206,11 +377,7 @@
   function drawPath(path, color) {
     const pts = [selected.mesh.position.clone().setY(0.12)];
     path.forEach((p) => pts.push(map.toWorld(p.x, p.z, 0.12)));
-    const line = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints(pts),
-      new THREE.LineBasicMaterial({ color })
-    );
-    pathGroup.add(line);
+    pathGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color })));
     const dotMat = new THREE.MeshBasicMaterial({ color });
     path.forEach((p) => {
       const d = new THREE.Mesh(dotGeo, dotMat);
@@ -233,6 +400,67 @@
     });
   }
 
+  // ---------- Lebensbalken und schwebende Texte ----------
+  const labels = new Map();
+  function labelFor(u) {
+    if (labels.has(u)) return labels.get(u);
+    const el = document.createElement('div');
+    el.className = 'bar ' + u.side;
+    const pips = [];
+    for (let i = 0; i < u.maxHp; i++) {
+      const p = document.createElement('span');
+      el.appendChild(p);
+      pips.push(p);
+    }
+    $('labels').appendChild(el);
+    const l = { el, pips, hp: -1 };
+    labels.set(u, l);
+    return l;
+  }
+  function removeLabel(u) {
+    const l = labels.get(u);
+    if (l) { l.el.remove(); labels.delete(u); }
+  }
+
+  const tmpV = new THREE.Vector3();
+  function toScreen(v) {
+    tmpV.copy(v).project(camera);
+    return { x: (tmpV.x + 1) / 2 * window.innerWidth, y: (1 - tmpV.y) / 2 * window.innerHeight, visible: tmpV.z < 1 };
+  }
+
+  function updateLabels() {
+    heroes.concat(enemies).forEach((u) => {
+      const l = labelFor(u);
+      if (l.hp !== u.hp) {
+        l.pips.forEach((p, i) => p.classList.toggle('on', i < u.hp));
+        l.hp = u.hp;
+      }
+      const s = toScreen(u.headPos);
+      l.el.style.display = s.visible ? '' : 'none';
+      l.el.style.transform = 'translate(' + (s.x - l.el.offsetWidth / 2) + 'px,' + s.y + 'px)';
+      l.el.classList.toggle('hunker', u.hunkered);
+    });
+  }
+
+  const floats = [];
+  function floatText(worldPos, text, kind) {
+    const el = document.createElement('div');
+    el.className = 'float ' + kind;
+    el.textContent = text;
+    $('labels').appendChild(el);
+    floats.push({ el, pos: worldPos.clone(), t: 0 });
+  }
+  function updateFloats(dt) {
+    for (let i = floats.length - 1; i >= 0; i--) {
+      const f = floats[i];
+      f.t += dt;
+      const s = toScreen(f.pos);
+      f.el.style.transform = 'translate(' + (s.x - f.el.offsetWidth / 2) + 'px,' + (s.y - 20 - f.t * 40) + 'px)';
+      f.el.style.opacity = String(Math.max(0, 1 - Math.max(0, f.t - 0.9) / 0.6));
+      if (f.t > 1.5) { f.el.remove(); floats.splice(i, 1); }
+    }
+  }
+
   // ---------- Eingabe ----------
   const canvas = renderer.domElement;
   const raycaster = new THREE.Raycaster();
@@ -242,10 +470,20 @@
   const keys = {};
   let drag = null;
 
+  // Erst die Figuren treffen (sie sind hoch), sonst den Boden
   function pickTile(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
     mouse.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(mouse, camera);
+    const units = heroes.concat(enemies);
+    const hits = raycaster.intersectObjects(units.map((u) => u.mesh), true);
+    if (hits.length) {
+      const u = units.find((un) => {
+        for (let o = hits[0].object; o; o = o.parent) if (o === un.mesh) return true;
+        return false;
+      });
+      if (u) return { x: u.x, z: u.z };
+    }
     if (!raycaster.ray.intersectPlane(groundPlane, hit)) return null;
     return map.toTile(hit);
   }
@@ -269,6 +507,7 @@
         drag.y = e.clientY;
       }
     }
+    if (e.target !== canvas) return;
     const tile = pickTile(e.clientX, e.clientY);
     const changed = (tile && hoverTile) ? (tile.x !== hoverTile.x || tile.z !== hoverTile.z) : tile !== hoverTile;
     if (changed) {
@@ -280,12 +519,28 @@
   window.addEventListener('pointerup', (e) => {
     const d = drag;
     drag = null;
-    if (!d || d.moved || d.button !== 0 || e.target !== canvas || busy) return;
+    if (!d || d.moved || e.target !== canvas || busy || gameOver) return;
+    if (d.button === 2 && mode === 'target') { exitTarget(); return; }
+    if (d.button !== 0) return;
     const tile = pickTile(e.clientX, e.clientY);
     if (!tile) return;
     const unit = unitAt(tile.x, tile.z);
-    if (unit) select(unit, true);
-    else if (selected && reach) moveSelected(tile.x, tile.z);
+    if (mode === 'target') {
+      const idx = unit ? targeting.list.findIndex((t) => t.e === unit) : -1;
+      if (idx >= 0) {
+        if (idx === targeting.idx) fire();
+        else { targeting.idx = idx; showTarget(); }
+      }
+      return;
+    }
+    if (unit && unit.side === 'hero') select(unit, true);
+    else if (unit && unit.side === 'enemy') {
+      if (selected && selected.ap > 0) {
+        const hc = RW.hitChance(map, selected, unit);
+        if (hc.ok) enterTarget(unit);
+        else flashHint(hc.reason);
+      }
+    } else if (selected && reach) moveSelected(tile.x, tile.z);
   });
 
   canvas.addEventListener('wheel', (e) => {
@@ -296,18 +551,29 @@
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
     keys[k] = true;
+    if (gameOver) return;
     if (k === 'q') rig.rotate(-1);
     else if (k === 'e') rig.rotate(1);
-    else if (k === 'tab') { e.preventDefault(); if (!busy) selectNext(); }
-    else if (k === 'enter') endTurn();
+    else if (k === 'tab') {
+      e.preventDefault();
+      if (mode === 'target') cycleTarget(e.shiftKey ? -1 : 1);
+      else if (!busy) selectNext();
+    } else if (k === 'enter') { if (mode === 'target') fire(); else endTurn(); }
+    else if (k === '1') { if (mode === 'target') fire(); else enterTarget(); }
+    else if (k === '2') hunker();
     else if (k === ' ') { e.preventDefault(); if (selected) rig.focus(selected.mesh.position); }
-    else if (k === 'escape') { if (!busy) select(null); }
+    else if (k === 'escape') { if (mode === 'target') exitTarget(); else if (!busy) select(null); }
     else if (k.startsWith('arrow')) e.preventDefault();
   });
   window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
   $('end-turn').addEventListener('click', endTurn);
+  $('btn-attack').addEventListener('click', () => { if (mode === 'target') fire(); else enterTarget(); });
+  $('btn-hunker').addEventListener('click', hunker);
+  $('tp-fire').addEventListener('click', fire);
+  $('tp-cancel').addEventListener('click', () => exitTarget());
+  $('restart').addEventListener('click', () => window.location.reload());
 
   // ---------- HUD ----------
   const cards = heroes.map((u) => {
@@ -318,8 +584,7 @@
     const sw = document.createElement('span');
     sw.className = 'swatch';
     sw.style.background = '#' + u.info.color.toString(16).padStart(6, '0');
-    name.appendChild(sw);
-    name.appendChild(document.createTextNode(u.name));
+    name.append(sw, document.createTextNode(u.name));
     const cls = document.createElement('div');
     cls.className = 'cls';
     cls.textContent = u.info.label;
@@ -332,13 +597,22 @@
     const pips = [document.createElement('span'), document.createElement('span')];
     pips.forEach((p) => ap.appendChild(p));
     card.append(name, cls, hp, ap);
-    card.addEventListener('click', () => { if (!busy) select(u, true); });
+    card.addEventListener('click', () => { if (!busy && !gameOver) select(u, true); });
     $('unit-cards').appendChild(card);
     return { u, card, hpFill, pips };
   });
 
+  let hintTimer = null;
+  let hintFlash = '';
+  function flashHint(text) {
+    hintFlash = text;
+    updateHud();
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => { hintFlash = ''; updateHud(); }, 1800);
+  }
+
   function updateHud() {
-    $('turn-label').textContent = 'Runde ' + turn;
+    $('turn-label').textContent = 'Runde ' + turn + ' · Gegner: ' + enemies.length;
     cards.forEach(({ u, card, hpFill, pips }) => {
       card.classList.toggle('selected', u === selected);
       card.classList.toggle('done', u.ap === 0);
@@ -346,10 +620,23 @@
       pips.forEach((p, i) => p.classList.toggle('on', i < u.ap));
     });
     const allDone = heroes.every((u) => u.ap === 0);
-    $('end-turn').classList.toggle('pulse', allDone);
-    if (allDone) $('hint').textContent = 'Alle Einheiten haben gehandelt – Runde beenden';
-    else if (selected && selected.ap > 0) $('hint').textContent = 'Ziel wählen: blau = 1 Aktion, gelb = 2 Aktionen';
-    else $('hint').textContent = 'Einheit auswählen';
+    $('end-turn').classList.toggle('pulse', allDone && !gameOver);
+
+    const canAct = selected && selected.ap > 0 && !busy && !gameOver;
+    $('action-bar').classList.toggle('show', !!canAct);
+    if (canAct) {
+      $('btn-attack-name').textContent = mode === 'target' ? 'Feuer!' : selected.attack.name;
+      $('btn-attack').disabled = mode !== 'target' && !targetsFor(selected).length;
+    }
+
+    let hint;
+    if (gameOver) hint = '';
+    else if (hintFlash) hint = hintFlash;
+    else if (mode === 'target') hint = 'Ziel bestätigen: Enter oder Klick auf das Ziel · Esc abbrechen';
+    else if (allDone) hint = 'Alle Einheiten haben gehandelt – Runde beenden';
+    else if (selected && selected.ap > 0) hint = 'Bewegen: blau = 1 Aktion, gelb = 2 · Gegner anklicken = Angriff';
+    else hint = 'Einheit auswählen';
+    $('hint').textContent = hint;
   }
 
   let bannerTimer = null;
@@ -371,6 +658,9 @@
   }
   window.addEventListener('resize', resize);
   resize();
+
+  // Kleiner Zugriff für Tests in der Browser-Konsole
+  RW.state = { heroes, camera, map, get enemies() { return enemies; }, get mode() { return mode; }, get busy() { return busy; } };
 
   // ---------- Start ----------
   canvas.tabIndex = 0;
@@ -397,7 +687,22 @@
     if (px || pz) rig.pan(px * panSpeed, pz * panSpeed);
 
     heroes.forEach((u) => u.update(dt, time));
-    if (busy && selected) rig.focus(selected.mesh.position);
+    enemies.forEach((u) => u.update(dt, time));
+    dyingUnits.forEach((u) => u.update(dt, time));
+    if (busy && selected && selected.moving) rig.focus(selected.mesh.position);
+
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const p = projectiles[i];
+      p.t += dt;
+      const k = Math.min(1, p.t / p.dur);
+      p.mesh.position.lerpVectors(p.from, p.to, k);
+      p.mesh.position.y += Math.sin(k * Math.PI) * 0.4;
+      if (k >= 1) {
+        scene.remove(p.mesh);
+        projectiles.splice(i, 1);
+        p.onDone();
+      }
+    }
 
     if (selected) {
       ring.visible = true;
@@ -407,10 +712,13 @@
     } else {
       ring.visible = false;
     }
+    if (targetRing.visible) targetRing.material.opacity = 0.6 + Math.sin(time * 6) * 0.3;
 
     map.update(time);
     rig.update(dt);
     renderer.render(scene, camera);
+    updateLabels();
+    updateFloats(dt);
     requestAnimationFrame(frame);
   }
   updateHud();

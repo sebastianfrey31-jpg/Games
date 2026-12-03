@@ -9,22 +9,46 @@
 <body>
   <canvas id="game"></canvas>
 
+  <div id="labels"></div>
+
   <div id="hud">
     <div id="top-bar">
       <div id="turn-label">Runde 1</div>
       <div id="hint"></div>
     </div>
     <div id="tile-info"></div>
+    <div id="target-panel">
+      <div id="tp-title"></div>
+      <div class="tp-main">
+        <div><div id="tp-chance"></div><div class="tp-sub">Treffer</div></div>
+        <div class="tp-side"><div id="tp-crit"></div><div id="tp-dmg"></div></div>
+      </div>
+      <ul id="tp-parts"></ul>
+      <div id="tp-count"></div>
+      <div class="tp-buttons">
+        <button id="tp-fire" type="button">Feuer! (Enter)</button>
+        <button id="tp-cancel" type="button">Abbrechen (Esc)</button>
+      </div>
+    </div>
+    <div id="action-bar">
+      <button id="btn-attack" type="button"><kbd>1</kbd> <span id="btn-attack-name">Angriff</span></button>
+      <button id="btn-hunker" type="button"><kbd>2</kbd> Abducken</button>
+    </div>
     <div id="bottom-bar">
       <div id="unit-cards"></div>
       <button id="end-turn" type="button">Runde beenden</button>
     </div>
     <div id="help">
-      Linksklick: auswählen / bewegen &middot; Q / E: Kamera drehen &middot; Mausrad: Zoom &middot;
+      Linksklick: auswählen / bewegen / Gegner angreifen &middot; 1: Angriff &middot; 2: Abducken &middot; Q / E: Kamera drehen &middot; Mausrad: Zoom &middot;
       WASD oder rechte Maus ziehen: Kamera schieben &middot; Tab: nächste Einheit &middot;
       Leertaste: Kamera auf Einheit &middot; Enter: Runde beenden
     </div>
     <div id="banner"></div>
+    <div id="victory">
+      <div class="v-title">Sieg!</div>
+      <div class="v-text">Das Dorf ist sicher. Die Runenwacht hat alle Gegner besiegt.</div>
+      <button id="restart" type="button">Nochmal spielen</button>
+    </div>
     <div id="error"></div>
   </div>
 
@@ -33,6 +57,7 @@
   <script src="js/map.js"></script>
   <script src="js/pathfinding.js"></script>
   <script src="js/units.js"></script>
+  <script src="js/combat.js"></script>
   <script src="js/camera.js"></script>
   <script src="js/main.js"></script>
 </body>

@@ -11,4 +11,4 @@ Eigene Browser-Spiele (HTML5/WebGL). Alle Spiele halten sich an die Upload-Regel
 
 | Spiel | Ordner | Stand |
 | --- | --- | --- |
-| Runenwacht – rundenbasierte Fantasy-Taktik in 3D | [`runenwacht/`](runenwacht/) | Schritt 1: Karte, Kamera, Bewegung |
+| Runenwacht – rundenbasierte Fantasy-Taktik in 3D | [`runenwacht/`](runenwacht/) | Schritt 2: Kampf, Deckung, Trefferchance |
