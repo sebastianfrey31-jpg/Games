@@ -1,6 +1,6 @@
 # Runenwacht
 
-Rundenbasiertes Fantasy-Taktikspiel in 3D (im Stil von XCOM). Die Runenwacht – Ritter, Bogenschützin, Magier und Priesterin – kämpft in fünf Missionen gegen Orks, Goblins, Wargs, Untote und ihre Anführer.
+Rundenbasiertes Fantasy-Taktikspiel in 3D (im Stil von XCOM), gestaltet im düsteren Stil „Eisen und Blut“: dunkle Silhouetten mit Randlicht, schwarzes Eisen, Blutrot. Die Runenwacht – Ritter, Bogenschützin, Magier und Priesterin – kämpft in fünf Missionen gegen Orks, Goblins, Wargs, Untote und ihre Anführer.
 
 ## Starten
 
@@ -70,7 +70,8 @@ Ab Veteran:
 ## Technik
 
 - Three.js 0.187 mit Bloom-Nachbearbeitung, lokal in `vendor/three.min.js` (MIT, Lizenz in `vendor/THREE-LICENSE.txt`)
-- Schriften Cinzel und Alegreya Sans lokal in `fonts/` (SIL Open Font License, Lizenztexte liegen bei)
+- Schriften Cormorant SC und Barlow Condensed lokal in `fonts/` (SIL Open Font License, Lizenztexte liegen bei)
+- Figuren in `js/models.js` (Randlicht-Shader), 3D-Vorschau aller Figuren in `modelle.html`
 - Alle Texturen, Modelle, Partikel und Klänge werden im Browser erzeugt – keine Bild- oder Tondateien
 - Keine Build-Schritte, normale `<script>`-Dateien in `js/`
 - PlayGrid-tauglich: keine externen Quellen, kein `localStorage`, keine Cookies, kein `alert()`, keine Formulare, kein Vollbild

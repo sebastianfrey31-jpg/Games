@@ -10,6 +10,18 @@
     const g = c.getContext('2d');
     const rand = RW.seededRandom(name.length * 977 + size);
     draw(g, size, rand);
+    // Stil „Eisen und Blut“: Farben entsättigen und abdunkeln (außer Boden und Rune)
+    if (name !== 'ground' && name !== 'rune') {
+      const img = g.getImageData(0, 0, size, size);
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const l = (d[i] + d[i + 1] + d[i + 2]) / 3;
+        d[i] = (d[i] * 0.55 + l * 0.45) * 0.78;
+        d[i + 1] = (d[i + 1] * 0.55 + l * 0.45) * 0.78;
+        d[i + 2] = (d[i + 2] * 0.55 + l * 0.45) * 0.78;
+      }
+      g.putImageData(img, 0, 0);
+    }
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;

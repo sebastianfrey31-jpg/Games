@@ -1,30 +1,34 @@
 /* Runenwacht – Oberfläche
    Stimmung: Fackelschein auf dunklem Stein. Gold für die Runenwacht, Glut-Rot für Feinde, Eisblau für Bewegung. */
 
-@font-face { font-family: 'Cinzel'; font-weight: 400; font-display: swap; src: url('fonts/cinzel-latin-400-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Cinzel'; font-weight: 700; font-display: swap; src: url('fonts/cinzel-latin-700-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Alegreya Sans'; font-weight: 400; font-display: swap; src: url('fonts/alegreya-sans-latin-400-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Alegreya Sans'; font-weight: 500; font-display: swap; src: url('fonts/alegreya-sans-latin-500-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Alegreya Sans'; font-weight: 700; font-display: swap; src: url('fonts/alegreya-sans-latin-700-normal.woff2') format('woff2'); }
+/* Runenwacht – Oberfläche im Stil „Eisen und Blut“
+   Schwarzes Eisen, knochenweiße Schrift, Blutrot für Gefahr und Entscheidungen. */
+
+@font-face { font-family: 'Cormorant SC'; font-weight: 500; font-display: swap; src: url('fonts/cormorant-sc-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Cormorant SC'; font-weight: 700; font-display: swap; src: url('fonts/cormorant-sc-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 500; font-display: swap; src: url('fonts/barlow-condensed-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-display: swap; src: url('fonts/barlow-condensed-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url('fonts/barlow-condensed-latin-700-normal.woff2') format('woff2'); }
 
 :root {
-  --gold: #e6c27a;
-  --gold-hi: #fbe7b0;
-  --gold-dim: #8a7244;
-  --ink: #ece4d2;
-  --ink-dim: #a99f8a;
-  --panel: rgba(13, 14, 20, 0.84);
-  --panel-solid: #12131a;
-  --line: rgba(230, 194, 122, 0.28);
-  --blue: #4fb0ff;
-  --red: #ff5a48;
+  --gold: #e6ddcc;
+  --gold-hi: #f6efe2;
+  --gold-dim: #5a5560;
+  --ink: #e6ddcc;
+  --ink-dim: #9a928a;
+  --panel: rgba(20, 19, 23, 0.92);
+  --panel-solid: #141317;
+  --line: rgba(255, 255, 255, 0.13);
+  --blue: #d8cfc0;
+  --red: #c0181f;
   --green: #7fdc6b;
-  --display: 'Cinzel', 'Times New Roman', serif;
-  --text: 'Alegreya Sans', 'Segoe UI', sans-serif;
+  --iron: linear-gradient(180deg, #26242a, #141317);
+  --display: 'Cormorant SC', 'Times New Roman', serif;
+  --text: 'Barlow Condensed', 'Arial Narrow', sans-serif;
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #07080c; color: var(--ink); font: 16px/1.45 var(--text); user-select: none; -webkit-user-select: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #070606; color: var(--ink); font: 500 17px/1.45 var(--text); user-select: none; -webkit-user-select: none; }
 button { font: inherit; color: inherit; }
 kbd { font-family: var(--text); font-size: 11px; font-weight: 700; padding: 1px 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.18); color: var(--ink); }
 .ico { display: block; }
@@ -347,3 +351,118 @@ h3 { font: 700 15px var(--display); color: var(--gold); margin: 14px 0 6px; lett
 #result-promos { margin: 0 auto 10px; max-width: 320px; text-align: left; }
 #result-promos div { display: flex; gap: 8px; align-items: center; padding: 6px 10px; margin-bottom: 4px; border-radius: 5px; background: rgba(230, 194, 122, 0.12); border: 1px solid var(--line); color: var(--gold-hi); font-weight: 700; font-size: 14px; }
 #result-promos .ico { flex: none; color: var(--gold); }
+
+
+/* ================= Stil „Eisen und Blut“ ================= */
+#vignette { background: radial-gradient(ellipse at center, transparent 50%, rgba(0, 0, 0, 0.7) 100%), radial-gradient(ellipse at 50% 120%, rgba(90, 10, 14, 0.35), transparent 60%); }
+body.in-menu #vignette { background: linear-gradient(90deg, rgba(5, 4, 4, 0.94) 0%, rgba(5, 4, 4, 0.6) 40%, transparent 72%), radial-gradient(ellipse at 70% 110%, rgba(120, 12, 18, 0.45), transparent 60%), radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.7) 100%); }
+
+.panel { background: var(--iron); border: 1px solid #4a474f; border-radius: 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 28px rgba(0, 0, 0, 0.6); backdrop-filter: none; }
+.panel::before, .panel::after { width: 5px; height: 5px; border: 0; border-radius: 50%; background: #77727c; opacity: 1; top: 6px; }
+.panel::before { left: 6px; }
+.panel::after { right: 6px; bottom: auto; }
+
+#obj-title { font-size: 19px; color: var(--gold-hi); }
+#obj-text { font-size: 16px; }
+#obj-progress { font-size: 15px; color: var(--red); font-weight: 600; letter-spacing: 0.5px; }
+#turn-num { font-family: var(--text); font-weight: 600; letter-spacing: 6px; color: var(--red); }
+#turn-phase { font-size: 32px; letter-spacing: 3px; border-bottom-color: var(--gold); }
+#turn.enemy #turn-phase { color: #ff9a8a; border-color: var(--red); text-shadow: 0 0 18px rgba(192, 24, 31, 0.6); }
+#hint { font-size: 16px; }
+.icon-btn { border-radius: 0; background: var(--iron); border-color: #4a474f; color: var(--gold); }
+.icon-btn:hover { border-color: var(--red); }
+
+.unit-card { border-radius: 0; background: var(--iron); border: 1px solid #4a474f; border-left: 3px solid #4a474f; }
+.unit-card.selected { border-color: var(--red); border-left-color: var(--red); box-shadow: 0 0 20px rgba(192, 24, 31, 0.35); }
+.portrait { border-radius: 0; transform: rotate(45deg) scale(0.82); background: #0e0d10 !important; box-shadow: 0 0 0 1px #5a5560, inset 0 0 12px color-mix(in srgb, var(--c) 45%, transparent); color: color-mix(in srgb, var(--c) 60%, #e6ddcc); }
+.portrait .ico { transform: rotate(-45deg); }
+.portrait .rank-badge { transform: rotate(-45deg); }
+.uc-name { font-size: 19px; }
+.uc-cls { font-size: 13px; letter-spacing: 1px; }
+.uc-hp span { height: 5px; background: #2e2a30; border-radius: 0; }
+.uc-hp span.on { background: linear-gradient(180deg, #f6efe2, #b8ae9c); }
+.uc-ap span.on { background: var(--gold); border-color: #fff; box-shadow: 0 0 6px rgba(230, 221, 204, 0.7); }
+.rank-badge { border-radius: 0; background: #1a0a0b; border-color: var(--red); color: #f6efe2; }
+
+.ability { border-radius: 0; background: var(--iron); border: 1px solid #4a474f; color: var(--gold); transform: rotate(45deg) scale(0.9); margin: 0 8px; }
+.ability > .ico { transform: rotate(-45deg); }
+.ability kbd { transform: rotate(-45deg); top: 2px; left: 2px; }
+.ability .cd { border-radius: 0; }
+.ability .cd, .ability.promo::after { transform: rotate(-45deg); }
+.ability:hover { transform: rotate(45deg) scale(0.96); border-color: var(--gold); box-shadow: 0 0 14px rgba(230, 221, 204, 0.25); }
+.ability.active { border-color: var(--red); background: linear-gradient(180deg, #3a1214, #1a0a0b); box-shadow: 0 0 22px rgba(192, 24, 31, 0.7); }
+.ability.promo { border-color: #8a6a6a; }
+.ability.promo::after { background: var(--red); box-shadow: 0 0 6px var(--red); }
+.ab-label { font-size: 16px; color: var(--gold-hi); margin-bottom: 14px; }
+
+#end-turn { border-radius: 0; color: var(--gold-hi); background: linear-gradient(180deg, #a8141a, #5a080c); border: 1px solid #ff5a5a; font-size: 19px; letter-spacing: 2px; box-shadow: 0 0 22px rgba(192, 24, 31, 0.45); }
+#end-turn kbd { color: var(--gold-hi); background: rgba(0, 0, 0, 0.3); border-color: rgba(255, 255, 255, 0.2); }
+#end-turn.pulse { animation: pulseRed 1.3s ease-in-out infinite; }
+@keyframes pulseRed { 50% { box-shadow: 0 0 34px rgba(255, 60, 60, 0.85); } }
+
+#target-panel { border-top: 2px solid var(--gold); }
+#target-panel.danger { border-color: #4a474f; border-top: 2px solid var(--red); }
+#tp-title { font-family: var(--text); font-weight: 600; letter-spacing: 2px; text-transform: uppercase; font-size: 14px; color: var(--ink-dim); }
+#tp-big { font-size: 66px; color: var(--red); text-shadow: 0 0 22px rgba(192, 24, 31, 0.5); }
+#tp-list { font-size: 16px; }
+#tp-list .neg { color: #ff8a7a; }
+.tp-buttons button { border-radius: 0; background: #1a191e; border-color: #4a474f; font-size: 16px; }
+#tp-confirm { background: linear-gradient(180deg, #a8141a, #5a080c); border-color: #ff5a5a; }
+
+#banner { background: linear-gradient(90deg, transparent, rgba(6, 5, 5, 0.9) 25%, rgba(6, 5, 5, 0.9) 75%, transparent); }
+#banner::before, #banner::after { background: linear-gradient(90deg, transparent, var(--gold), transparent); }
+.b-title { font-size: 48px; color: var(--gold-hi); text-shadow: 0 0 24px rgba(230, 221, 204, 0.3); }
+#banner.enemy .b-title { color: #ff8a7a; text-shadow: 0 0 26px rgba(192, 24, 31, 0.7); }
+.b-sub { font-size: 19px; letter-spacing: 1px; }
+
+.bar .pips { border-radius: 0; }
+.bar.hero .pips span.on { background: linear-gradient(180deg, #f6efe2, #b8ae9c); }
+.bar.enemy .pips span.on { background: linear-gradient(180deg, #ff5a5a, #a8141a); }
+.float { font-size: 26px; }
+.float.hit { color: #f6efe2; }
+.float.crit { color: #ff4a3a; font-size: 32px; text-shadow: 0 0 14px rgba(192, 24, 31, 0.8), 0 2px 6px #000; }
+
+#cursor-tip, #tooltip { border-radius: 0; background: rgba(14, 13, 16, 0.95); border-color: #4a474f; }
+#tip-title, .tt-name { font-size: 16px; color: var(--gold-hi); }
+#tip-line, .tt-desc { font-size: 15px; }
+.tt-cost { color: var(--red); font-weight: 600; letter-spacing: 1px; }
+
+#tipbox { border-color: #4a474f; border-top: 2px solid var(--gold); }
+.tip-head { color: var(--red); }
+#tip-ok { border-radius: 0; background: #1a191e; border-color: #5a5560; }
+
+/* Menüs */
+.crest { color: var(--red); filter: drop-shadow(0 0 14px rgba(192, 24, 31, 0.6)); }
+.game-title { background: linear-gradient(180deg, #fbf6ec 10%, #d8cfc0 55%, #8a8278 100%); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 22px rgba(192, 24, 31, 0.35)) drop-shadow(0 4px 12px #000); }
+.tagline { font-size: 21px; letter-spacing: 3px; text-transform: uppercase; color: var(--red); font-weight: 600; }
+.menu-btn { border-radius: 0; background: var(--iron); border: 1px solid #4a474f; border-left: 3px solid #5a5560; font-size: 20px; }
+.menu-btn:hover, .menu-btn:focus-visible { border-left-color: var(--red); border-color: #6a666e; background: linear-gradient(180deg, #2e2a2e, #18161a); }
+.menu-btn.primary { color: var(--gold-hi); background: linear-gradient(180deg, #a8141a, #5a080c); border-color: #ff5a5a; border-left-color: #ffb0a8; box-shadow: 0 0 20px rgba(192, 24, 31, 0.4); }
+.menu-btn.primary:hover { background: linear-gradient(180deg, #c01c22, #6a0a0e); }
+.screen.dim { background: radial-gradient(ellipse at 50% 60%, rgba(40, 8, 10, 0.75), rgba(4, 3, 3, 0.95)); }
+h2 { font-size: 40px; color: var(--gold-hi); }
+h3 { color: var(--red); font-family: var(--text); text-transform: uppercase; letter-spacing: 2px; }
+.seg { border-color: #4a474f; border-radius: 0; }
+.seg button { border-left-color: #4a474f; }
+.seg button.on { background: linear-gradient(180deg, #a8141a, #5a080c); color: var(--gold-hi); }
+.mission-card { border-radius: 0; background: var(--iron); border-color: #4a474f; }
+.mission-card:hover { border-color: var(--red); box-shadow: 0 16px 34px rgba(0, 0, 0, 0.6), 0 0 24px rgba(192, 24, 31, 0.3); }
+.mission-card::before { box-shadow: inset 0 -40px 40px -20px #141317; filter: saturate(0.5) brightness(0.75); }
+.mc-name { font-size: 24px; }
+.mc-place { color: var(--red); font-weight: 600; letter-spacing: 0.5px; }
+.mc-obj { color: var(--gold-hi); }
+.mc-done { border-radius: 0; background: #1a0a0b; color: #f6efe2; border: 1px solid var(--red); }
+.squad-card { border-radius: 0; background: var(--iron); border-color: #4a474f; }
+.sq-name { font-size: 24px; }
+.xp { border-radius: 0; }
+.xp-fill { background: linear-gradient(90deg, #5a080c, #c0181f); box-shadow: 0 0 8px rgba(192, 24, 31, 0.6); }
+.sq-ab.promo .ico { color: var(--red); }
+#result-promos div { border-radius: 0; background: rgba(192, 24, 31, 0.15); border-color: rgba(192, 24, 31, 0.5); }
+#result-promos .ico { color: var(--red); }
+.result-crest { color: var(--gold); filter: drop-shadow(0 0 14px rgba(230, 221, 204, 0.45)); }
+#result-title { font-size: 54px; }
+.spinner { border-color: rgba(192, 24, 31, 0.25); border-top-color: var(--red); }
+#loading-name { color: var(--gold-hi); }
+#loading-intro { background: #070606; color: var(--gold); }
+#loading-intro .crest { color: var(--red); }
+kbd { border-radius: 0; }

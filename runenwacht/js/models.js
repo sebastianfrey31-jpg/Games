@@ -7,9 +7,11 @@
 
   // Randlicht per Shader: je flacher die Fläche zur Kamera steht, desto heller leuchtet die Kante
   function rimMat(color, rim, opts) {
-    const m = new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.75, metalness: 0.15, flatShading: true }, opts || {}));
+    const o = Object.assign({}, opts || {});
+    const strength = (o.rimStrength || 1.0) * 0.7;
+    delete o.rimStrength;
+    const m = new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.75, metalness: 0.15, flatShading: true }, o));
     const rimCol = new THREE.Color(rim);
-    const strength = ((opts && opts.rimStrength) || 1.0) * 0.7;
     m.onBeforeCompile = (sh) => {
       sh.uniforms.rimColor = { value: rimCol };
       sh.uniforms.rimStrength = { value: strength };

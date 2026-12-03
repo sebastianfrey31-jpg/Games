@@ -1,8 +1,8 @@
 // Runenwacht – Eine laufende Mission: Züge, Eingabe, Fähigkeiten, KI-Ablauf, Ziele
 (function () {
   const T = RW.TILE;
-  const COL_ONE = 0x4fb0ff;
-  const COL_TWO = 0xffc84a;
+  const COL_ONE = 0x9cc8ff;
+  const COL_TWO = 0xe0a040;
   const COL_BAD = 0xff5a48;
   const $ = (id) => document.getElementById(id);
   const A = () => RW.Audio;
@@ -945,7 +945,7 @@
         s.add(m);
         return m;
       };
-      this.selRing = ring(0xf1d48a, 0.68, 0.86);
+      this.selRing = ring(0xf6efe2, 0.68, 0.86);
       this.targetRing = ring(0xff4a3a, 0.68, 0.9);
       this.destRing = ring(0xffffff, 0.35, 0.5);
       this.aimLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: 0xff6b5a, dashSize: 0.4, gapSize: 0.25, toneMapped: false }));
@@ -1046,7 +1046,7 @@
         title = visibleUnit.name;
         line = visibleUnit.info.label + ' · ' + visibleUnit.hp + ' / ' + visibleUnit.maxHp + ' LP';
         cls = 'hero';
-        this.cursorMat.color.setHex(0xf1d48a);
+        this.cursorMat.color.setHex(0xf6efe2);
       } else if (hero && isFinite(cost) && cost > 0) {
         const one = cost <= hero.mobility + 1e-6;
         const color = one ? COL_ONE : COL_TWO;

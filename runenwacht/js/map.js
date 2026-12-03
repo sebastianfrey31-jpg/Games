@@ -38,8 +38,12 @@
     return mat;
   };
 
+  // Stil „Eisen und Blut“: alle Kartenfarben entsättigt und abgedunkelt
   function mat(color, opts) {
-    return RW.patchFow(new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.9, flatShading: true }, opts || {})));
+    const c = new THREE.Color(color);
+    const l = (c.r + c.g + c.b) / 3;
+    c.lerp(new THREE.Color(l, l, l), 0.4).multiplyScalar(0.8);
+    return RW.patchFow(new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.9, flatShading: true }, opts || {})));
   }
 
   function shadowed(o) {
