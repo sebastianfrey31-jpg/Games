@@ -179,6 +179,16 @@
           vx: 0, vy: rnd(0.5, 3), vz: 0, life: rnd(0.8, 1.6), size: 0.4, size2: 0.1,
           c1: C(0xb070ff), c2: C(0x300050), wobble: 1.5, seed: Math.random() * 6 });
         this.burst('dust', p);
+      } else if (type === 'shield') {
+        for (let i = 0; i < 36 * q; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const y = Math.random() * 2;
+          this.add.spawn({ x: p.x + Math.cos(a) * 0.9, y: p.y + y, z: p.z + Math.sin(a) * 0.9,
+            vx: -Math.cos(a) * 0.5, vy: 0.6, vz: -Math.sin(a) * 0.5, life: rnd(0.6, 1.0), size: 0.25, size2: 0.05, c1: C(0xd0f0ff), c2: C(0x3a8aff) });
+        }
+      } else if (type === 'splash') {
+        for (let i = 0; i < 10 * q; i++) this.norm.spawn({ x: p.x + rnd(-0.3, 0.3), y: p.y, z: p.z + rnd(-0.3, 0.3),
+          vx: rnd(-1, 1), vy: rnd(1, 2.5), vz: rnd(-1, 1), grav: -10, life: 0.4, size: 0.12, alpha: 0.6, c1: C(0xc0d8f0) });
       } else if (type === 'evac') {
         for (let i = 0; i < 50 * q; i++) this.add.spawn({ x: p.x + rnd(-0.5, 0.5), y: p.y + rnd(0, 2), z: p.z + rnd(-0.5, 0.5),
           vx: 0, vy: rnd(2, 6), vz: 0, life: rnd(0.6, 1.2), size: 0.3, size2: 0.05, c1: C(0xd0fff0), c2: C(0x30c0a0) });
@@ -233,7 +243,7 @@
       for (const a of this.ambients) {
         a.acc += dt;
         const b = a.bounds;
-        const rate = { fireflies: 0.12, leaves: 0.08, embers: 0.06, mist: 0.15 }[a.type] / q;
+        const rate = { fireflies: 0.12, leaves: 0.08, embers: 0.06, mist: 0.15, rain: 0.0018 }[a.type] / q;
         while (a.acc > rate) {
           a.acc -= rate;
           const x = rnd(b.x0, b.x1);
@@ -244,6 +254,8 @@
             life: 8, size: 0.22, c1: C(Math.random() < 0.5 ? 0xc87a2a : 0x8aa03a), alpha: 0.9, wobble: 3, seed: Math.random() * 6 });
           else if (a.type === 'embers') this.add.spawn({ x, y: rnd(0, 2), z, vx: rnd(-0.3, 0.3), vy: rnd(0.4, 1.2), vz: rnd(-0.3, 0.3),
             life: rnd(3, 5), size: 0.1, c1: C(0xffb050), c2: C(0xff3010), wobble: 1.5, seed: Math.random() * 6 });
+          else if (a.type === 'rain') this.norm.spawn({ x, y: rnd(8, 14), z, vx: 1.5, vy: -22, vz: 0.5,
+            life: 0.6, size: 0.13, size2: 0.13, alpha: 0.6, c1: C(0xc8d8ec) });
           else if (a.type === 'mist') this.norm.spawn({ x, y: rnd(0.2, 0.8), z, vx: rnd(0.1, 0.4), vy: 0, vz: rnd(-0.1, 0.1),
             life: rnd(6, 10), size: 3, size2: 5, alpha: 0.12, c1: C(0x8070b0), c2: C(0x403060) });
         }

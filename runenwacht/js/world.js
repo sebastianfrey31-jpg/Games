@@ -72,6 +72,13 @@
       scene.add(this.projLight);
       this.flashLight = new THREE.PointLight(0xff8030, 0, 18, 1.4);
       scene.add(this.flashLight);
+
+      this.hemi = scene.children.find((c) => c.isHemisphereLight);
+      this.baseSun = th.sun[1];
+      this.baseHemi = th.hemi[2];
+      this.storm = !!th.storm;
+      this.boltT = 4 + Math.random() * 4;
+      this.bolt = 0;
     }
 
     flash(pos, color, intensity) {
@@ -84,6 +91,20 @@
       this.map.update(dt, time);
       this.fx.update(dt, time);
       if (this.flashLight.intensity > 0) this.flashLight.intensity = Math.max(0, this.flashLight.intensity - dt * 60);
+      if (this.storm) {
+        this.boltT -= dt;
+        if (this.boltT <= 0) {
+          this.boltT = 7 + Math.random() * 9;
+          this.bolt = 1;
+          setTimeout(() => RW.Audio.play('thunder'), 300 + Math.random() * 600);
+        }
+        if (this.bolt > 0) {
+          this.bolt = Math.max(0, this.bolt - dt * 2.5);
+          const f = this.bolt > 0.5 ? (Math.random() < 0.5 ? 1 : 0.3) : this.bolt;
+          this.sun.intensity = this.baseSun * (1 + f * 3);
+          this.hemi.intensity = this.baseHemi * (1 + f * 2);
+        }
+      }
     }
   };
 })();

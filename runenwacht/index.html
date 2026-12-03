@@ -49,6 +49,7 @@
     </section>
 
     <div id="banner"><div class="b-title"></div><div class="b-sub"></div></div>
+    <div id="tipbox" class="panel"><div class="tip-head">Tipp</div><div class="tip-text"></div><button id="tip-ok" type="button">Verstanden</button></div>
   </div>
 
   <div id="cursor-tip"><div id="tip-title"></div><div id="tip-line"></div></div>
@@ -62,17 +63,19 @@
       <p class="tagline">Rundentaktik in den Grenzlanden</p>
       <nav class="menu-buttons">
         <button id="btn-campaign" class="menu-btn primary" type="button">Feldzug beginnen</button>
+        <button id="btn-squad" class="menu-btn" type="button">Truppe</button>
         <button id="btn-help" class="menu-btn" type="button">Anleitung</button>
         <button id="btn-settings" class="menu-btn" type="button">Einstellungen</button>
       </nav>
-      <p class="menu-foot">Vier Helden · Drei Missionen · Ein Orden</p>
+      <p class="menu-foot">Vier Helden · Fünf Missionen · Ein Orden</p>
     </div>
   </section>
 
   <section id="screen-missions" class="screen dim">
     <div class="screen-inner wide">
-      <h2>Feldzug</h2>
-      <p class="screen-lead">Wähle eine Mission. Jede steht für sich – du kannst in beliebiger Reihenfolge spielen.</p>
+      <div class="screen-head"><div><h2>Feldzug</h2>
+      <p class="screen-lead">Wähle eine Mission. Deine Helden sammeln Erfahrung und steigen im Rang auf.</p></div>
+      <button id="btn-missions-squad" class="menu-btn small" type="button">Truppe ansehen</button></div>
       <div id="mission-list"></div>
       <button id="missions-back" class="menu-btn small" type="button">Zurück</button>
     </div>
@@ -94,6 +97,20 @@
         <div class="seg">
           <button type="button" data-set="difficulty" data-val="normal">Normal</button>
           <button type="button" data-set="difficulty" data-val="hard">Schwer</button>
+        </div>
+      </div>
+      <div class="setting">
+        <div class="set-label">Kampfkamera</div>
+        <div class="seg">
+          <button type="button" data-set="actionCam" data-val="true">An</button>
+          <button type="button" data-set="actionCam" data-val="false">Aus</button>
+        </div>
+      </div>
+      <div class="setting">
+        <div class="set-label">Gegnerzug</div>
+        <div class="seg">
+          <button type="button" data-set="fastEnemy" data-val="false">Normal</button>
+          <button type="button" data-set="fastEnemy" data-val="true">Schnell</button>
         </div>
       </div>
       <div class="setting">
@@ -127,6 +144,9 @@
             <li><b>Magier</b> – Feuerball zerstört Deckung</li>
             <li><b>Priesterin</b> – heilt Verbündete</li>
           </ul>
+          <p>Ab Rang <b>Veteran</b> lernt jeder Held eine neue Fähigkeit: Ansturm, Gezielter Schuss, Kettenblitz oder Lichtschild.</p>
+          <h3>Symbole über Gegnern</h3>
+          <p>Fährst du über ein Feld, zeigt ein <b>goldenes Fadenkreuz</b>, wen du von dort flankierst, und ein <b>rotes Auge</b>, wer dich dort ungedeckt sieht. Fässer explodieren bei Feuer.</p>
           <h3>Steuerung</h3>
           <ul class="help-list keys">
             <li><kbd>Klick</kbd> auswählen, bewegen, angreifen</li>
@@ -161,12 +181,23 @@
       <h2 id="result-title">Sieg</h2>
       <div id="result-sub"></div>
       <div id="result-stats"></div>
+      <div id="result-promos"></div>
       <p id="result-text"></p>
       <nav class="menu-buttons">
         <button id="btn-next" class="menu-btn primary" type="button">Nächste Mission</button>
+        <button id="btn-result-squad" class="menu-btn" type="button">Truppe ansehen</button>
         <button id="btn-retry" class="menu-btn" type="button">Nochmal spielen</button>
         <button id="btn-result-menu" class="menu-btn" type="button">Hauptmenü</button>
       </nav>
+    </div>
+  </section>
+
+  <section id="screen-squad" class="screen dim">
+    <div class="screen-inner wide">
+      <h2>Die Runenwacht</h2>
+      <p class="screen-lead">Helden erhalten 1 EP pro besiegtem Feind (Bosse 3) und 1 EP für jede gewonnene Mission, die sie überleben. Ab Veteran lernen sie eine neue Fähigkeit.</p>
+      <div id="squad-list"></div>
+      <button id="squad-back" class="menu-btn small" type="button">Zurück</button>
     </div>
   </section>
 

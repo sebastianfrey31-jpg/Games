@@ -13,7 +13,23 @@
       this.goalDist = this.dist;
       this.shakeAmt = 0;
       this.orbit = 0; // automatische Drehung (Menü)
+      this.cineK = 0;
+      this.cineGoal = 0;
+      this.cinePos = new THREE.Vector3();
+      this.cineLook = new THREE.Vector3();
+      this.look = new THREE.Vector3();
     }
+
+    // Blick über die Schulter des Angreifers auf das Ziel
+    cine(from, to) {
+      const dir = to.clone().sub(from).setY(0).normalize();
+      const side = new THREE.Vector3(-dir.z, 0, dir.x);
+      this.cinePos.copy(from).addScaledVector(dir, -3.4).addScaledVector(side, 1.5).setY(2.7);
+      this.cineLook.copy(from).lerp(to, 0.65).setY(1.0);
+      this.cineGoal = 1;
+    }
+
+    endCine() { this.cineGoal = 0; }
 
     rotate(steps) { this.goalYaw += steps * Math.PI / 4; }
 
@@ -54,7 +70,15 @@
         this.target.y + Math.sin(pitch) * this.dist,
         this.target.z + Math.cos(this.yaw) * flat
       );
-      this.camera.lookAt(this.target);
+      this.cineK += (this.cineGoal - this.cineK) * Math.min(1, dt * 4.5);
+      if (this.cineK > 0.002) {
+        const e = this.cineK * this.cineK * (3 - 2 * this.cineK);
+        this.camera.position.lerp(this.cinePos, e);
+        this.look.copy(this.target).lerp(this.cineLook, e);
+        this.camera.lookAt(this.look);
+      } else {
+        this.camera.lookAt(this.target);
+      }
       if (this.shakeAmt > 0.001) {
         const s = this.shakeAmt;
         this.camera.position.x += (Math.random() - 0.5) * s;

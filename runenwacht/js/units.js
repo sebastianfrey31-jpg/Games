@@ -137,6 +137,28 @@
       const tail = part(g, new THREE.ConeGeometry(0.1, 0.6, 5), fur, 0, 0.85, -0.8);
       tail.rotation.x = -Math.PI / 2.6;
       part(g, new THREE.ConeGeometry(0.3, 0.35, 6), mat(0x2a2422), 0, 1.08, 0.1);
+    } else if (cls === 'warchief') {
+      const skin = mat(info.color);
+      [-0.22, 0.22].forEach((x) => part(g, new THREE.CylinderGeometry(0.17, 0.15, 0.7, 6), mat(0x2a1e14), x, 0.35, 0));
+      part(g, new THREE.CylinderGeometry(0.5, 0.44, 0.9, 8), DARKMETAL(), 0, 1.1, 0);
+      part(g, new THREE.CylinderGeometry(0.52, 0.52, 0.12, 8), mat(0x6a1a14), 0, 0.72, 0);
+      [-0.6, 0.6].forEach((x) => {
+        part(g, new THREE.SphereGeometry(0.28, 8, 6), DARKMETAL(), x, 1.5, 0);
+        const spike = part(g, new THREE.ConeGeometry(0.07, 0.35, 5), mat(0xd8d0c0), x, 1.8, 0);
+        spike.rotation.z = -Math.sign(x) * 0.4;
+      });
+      [-0.64, 0.64].forEach((x) => part(g, new THREE.CylinderGeometry(0.15, 0.13, 0.75, 6), skin, x, 1.1, 0.05));
+      part(g, new THREE.SphereGeometry(0.33, 10, 8), skin, 0, 1.85, 0.05);
+      part(g, new THREE.SphereGeometry(0.36, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), DARKMETAL(), 0, 1.92, 0.02);
+      [-1, 1].forEach((sd) => { const horn = part(g, new THREE.ConeGeometry(0.08, 0.5, 6), mat(0xe8e0c8), sd * 0.34, 2.15, 0); horn.rotation.z = -sd * 0.7; });
+      [-0.1, 0.1].forEach((x) => part(g, new THREE.SphereGeometry(0.045, 6, 4), glow(0xff5020, 3), x, 1.9, 0.32));
+      part(g, new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6), WOOD(), 0.72, 1.05, 0.3);
+      const blade = part(g, new THREE.CylinderGeometry(0.4, 0.4, 0.06, 12, 1, false, 0, Math.PI), METAL(), 0.72, 1.65, 0.3);
+      blade.rotation.set(0, 0, Math.PI / 2);
+      part(g, new THREE.CylinderGeometry(0.03, 0.03, 2.4, 5), WOOD(), -0.2, 1.6, -0.45);
+      const flag = part(g, new THREE.PlaneGeometry(0.6, 0.8), mat(0x8a1a14, { side: THREE.DoubleSide }), -0.2, 2.35, -0.45);
+      flag.position.x = 0.1;
+      g.scale.setScalar(1.25);
     } else if (cls === 'necromancer') {
       part(g, new THREE.ConeGeometry(0.55, 1.5, 10), mat(0x2a1a3a), 0, 0.85, 0);
       [-0.45, 0.45].forEach((x) => part(g, new THREE.CylinderGeometry(0.1, 0.14, 0.7, 6), mat(0x2a1a3a), x, 1.25, 0.05));
@@ -168,8 +190,17 @@
       this.cls = def.cls;
       this.info = this.side === 'hero' ? RW.CLASSES[def.cls] : RW.ENEMY_TYPES[def.cls];
       this.name = def.name || this.info.label;
-      this.maxHp = this.info.hp + (this.side === 'enemy' && diff ? diff.hp : 0);
-      this.aimBonus = this.side === 'enemy' && diff ? diff.aim : 0;
+      this.rank = def.rank || 0;
+      const rk = RW.RANKS[this.rank];
+      this.maxHp = this.info.hp + (this.side === 'enemy' && diff ? diff.hp : 0) + (this.side === 'hero' ? rk.hp : 0);
+      this.aimBonus = this.side === 'enemy' && diff ? diff.aim : this.side === 'hero' ? rk.aim : 0;
+      this.critBonus = this.side === 'hero' ? rk.crit : 0;
+      this.shield = 0;
+      this.speedMul = 1;
+      if (this.side === 'hero') {
+        this.abilities = this.info.abilities.slice();
+        if (this.rank >= 1) this.abilities.splice(1, 0, this.info.promo);
+      }
       this.hp = this.maxHp;
       this.ap = 2;
       this.x = x;
@@ -195,7 +226,11 @@
         }
       });
       this.teamRing = ringMesh(this.side === 'hero' ? 0x5aa8ff : 0xff4a3a, 0.55, 0.66, 0.35);
-      this.root.add(this.mesh, this.teamRing);
+      this.bubble = new THREE.Mesh(new THREE.SphereGeometry(1.05, 20, 14),
+        new THREE.MeshBasicMaterial({ color: 0x6ab8ff, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+      this.bubble.position.y = 1.0;
+      this.bubble.visible = false;
+      this.root.add(this.mesh, this.teamRing, this.bubble);
       this.root.position.copy(map.toWorld(x, z));
       this.mesh.rotation.y = this.side === 'hero' ? Math.PI : 0;
       this.baseScale = this.mesh.scale.x;
@@ -276,6 +311,8 @@
         if (!this.anim && !this.path) this.mesh.position.y = 0.15 + Math.sin(time * 1.5) * 0.08;
       }
       this.teamRing.visible = !this.dead && !this.evacuated;
+      this.bubble.visible = this.shield > 0 && !this.dead;
+      if (this.bubble.visible) this.bubble.material.opacity = 0.14 + Math.sin(time * 3) * 0.05;
 
       const a = this.anim;
       if (a) {
@@ -324,7 +361,7 @@
       }
 
       if (this.path && !this.paused) {
-        const speed = 7;
+        const speed = 7 * this.speedMul;
         const next = this.path[0];
         const target = this.map.toWorld(next.x, next.z);
         const pos = this.root.position;

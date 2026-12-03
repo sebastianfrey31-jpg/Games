@@ -20,6 +20,13 @@
     mute: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     check: '<path d="M4 12l5 5L20 6"/>',
+    charge: '<path d="M3 12h10M3 7h6M3 17h6"/><path d="M13 5l7 7-7 7"/>',
+    target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+    chain: '<path d="M4 3l5 7-3 2 6 9"/><path d="M14 3l3 5-2 2 5 7"/>',
+    ward: '<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5l8-3z"/><path d="M12 8v7M8.5 11.5h7"/>',
+    rank1: '<path d="M5 15l7-5 7 5"/>',
+    rank2: '<path d="M5 12l7-5 7 5M5 18l7-5 7 5"/>',
+    star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   };
 
   RW.icon = function (name, size) {

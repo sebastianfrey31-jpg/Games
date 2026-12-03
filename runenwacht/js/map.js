@@ -229,6 +229,8 @@
           else if (ch === 'r') obj = this.rubble(p);
           else if (ch === 'F') obj = this.brazier(p);
           else if (ch === 'B') obj = this.bridge(p, x, z);
+          else if (ch === 'P') obj = this.palisade(p, x, z);
+          else if (ch === 'Z') obj = this.tent(p);
           if (obj) {
             this.group.add(obj);
             this.objects.set(z * this.w + x, obj);
@@ -470,7 +472,7 @@
 
     barrel(p) {
       const g = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 1.1, 12), mat(0xa06a3a, { map: RW.Tex.wood(), flatShading: false }));
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 1.1, 12), mat(0xd09a60, { map: RW.Tex.wood(), flatShading: false }));
       body.position.y = 0.55;
       g.add(body);
       [0.2, 0.9].forEach((y) => {
@@ -490,7 +492,7 @@
     crates(p) {
       const r = this.rand;
       const g = new THREE.Group();
-      const m = mat(0xb08a5a, { map: RW.Tex.wood() });
+      const m = mat(0xf0d0a0, { map: RW.Tex.wood() });
       [[0, 0.42, 0, 0.85], [0.5, 0.35, 0.45, 0.7], [0.1, 1.15, 0.05, 0.6]].forEach(([x, y, z, s]) => {
         const b = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), m);
         b.position.set(x - 0.2, y, z - 0.2);
@@ -605,6 +607,54 @@
       g.add(pillar, bowl, coals);
       g.position.set(p.x, 0, p.z);
       this.addFire(new THREE.Vector3(p.x, 1.25, p.z), 0.7, false);
+      return shadowed(g);
+    }
+
+    palisade(p, x, z) {
+      const r = this.rand;
+      const g = new THREE.Group();
+      const horiz = this.char(x - 1, z) === 'P' || this.char(x + 1, z) === 'P';
+      const vert = this.char(x, z - 1) === 'P' || this.char(x, z + 1) === 'P';
+      const logMat = mat(0x6a4a2e, { map: RW.Tex.wood() });
+      const tipMat = mat(0x8a6a48);
+      const place = (ax, az) => {
+        const h = 2.6 + r() * 0.5;
+        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.21, h, 7), logMat);
+        log.position.set(ax, h / 2, az);
+        log.rotation.z = (r() - 0.5) * 0.06;
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.45, 7), tipMat);
+        tip.position.set(ax, h + 0.22, az);
+        g.add(log, tip);
+      };
+      const n = 5;
+      for (let k = 0; k < n; k++) {
+        const t = -T / 2 + 0.2 + k * (T - 0.4) / (n - 1);
+        if (horiz || !vert) place(t, 0);
+        if (vert && (!horiz || k !== 2)) place(0, t);
+      }
+      const band = new THREE.Mesh(new THREE.BoxGeometry(horiz ? T : 0.46, 0.12, horiz ? 0.46 : T), mat(0x3a2a1a));
+      band.position.y = 1.6;
+      g.add(band);
+      g.position.set(p.x, 0, p.z);
+      return shadowed(g);
+    }
+
+    tent(p) {
+      const r = this.rand;
+      const g = new THREE.Group();
+      const cloth = mat(r() < 0.5 ? 0x8a6a4a : 0x6a5038);
+      const body = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.2, 6), cloth);
+      body.position.y = 1.1;
+      const flap = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.0), mat(0x1a1410, { side: THREE.DoubleSide }));
+      flap.position.set(0, 0.5, 0.98);
+      flap.rotation.x = -0.45;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.8, 5), mat(0x3a2a1a));
+      pole.position.y = 2.5;
+      const banner = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.3), mat(0x8a1a14, { side: THREE.DoubleSide }));
+      banner.position.set(0.26, 2.75, 0);
+      g.add(body, flap, pole, banner);
+      g.rotation.y = r() * Math.PI * 2;
+      g.position.set(p.x, 0, p.z);
       return shadowed(g);
     }
 

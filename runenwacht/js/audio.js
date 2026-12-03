@@ -99,6 +99,12 @@
     victory() { [523, 659, 784, 1046, 784, 1046].forEach((f, i) => tone('triangle', f, 0, 0.6, 0.16, i * 0.14)); },
     defeat() { [392, 349, 311, 261].forEach((f, i) => tone('sawtooth', f, 0, 0.8, 0.1, i * 0.3)); },
     error() { tone('square', 200, 160, 0.15, 0.08); },
+    thunder() { noise('lowpass', 500, 40, 2.6, 0.9); tone('sine', 60, 30, 2, 0.4); },
+    charge() { noise('lowpass', 800, 200, 0.4, 0.4); tone('sawtooth', 200, 400, 0.3, 0.12); },
+    chain() { for (let i = 0; i < 3; i++) { tone('sawtooth', 1600 - i * 300, 120, 0.25, 0.15, i * 0.12); noise('highpass', 4000, 2000, 0.15, 0.2, i * 0.12); } },
+    ward() { [660, 880, 1320].forEach((f, i) => tone('sine', f, f * 1.01, 0.7, 0.1, i * 0.05)); },
+    barrel() { noise('lowpass', 1600, 80, 1.1, 0.9); tone('sine', 120, 40, 0.8, 0.5); },
+    promote() { [523, 659, 784, 1046, 1318].forEach((f, i) => tone('triangle', f, 0, 0.5, 0.14, i * 0.1)); },
   };
 
   function play(name) {
@@ -136,6 +142,7 @@
   const CHORDS = {
     village: [[146.8, 220, 293.7], [130.8, 196, 261.6], [110, 164.8, 220], [123.5, 185, 246.9]],
     night: [[110, 130.8, 164.8], [103.8, 123.5, 155.6], [98, 116.5, 146.8], [92.5, 110, 138.6]],
+    storm: [[110, 130.8, 164.8], [98, 123.5, 146.8], [87.3, 110, 130.8], [98, 116.5, 146.8]],
     forest: [[164.8, 246.9, 329.6], [146.8, 220, 293.7], [130.8, 196, 261.6], [146.8, 196, 246.9]],
     menu: [[110, 164.8, 220], [98, 146.8, 196], [87.3, 130.8, 174.6], [98, 146.8, 196]],
   };
@@ -165,6 +172,19 @@
     if (!ctx) return;
     stopAmbient();
     windLoop(kind === 'night' ? 300 : 500, kind === 'menu' ? 0.12 : 0.18);
+    if (kind === 'storm') {
+      const s = ctx.createBufferSource();
+      s.buffer = noiseBuf;
+      s.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = 'highpass';
+      f.frequency.value = 2500;
+      const g = ctx.createGain();
+      g.gain.value = 0.22;
+      s.connect(f); f.connect(g); g.connect(ambBus);
+      s.start();
+      ambientNodes.push(s);
+    }
     const chords = CHORDS[kind] || CHORDS.menu;
     let i = 0;
     pad(chords[0]);

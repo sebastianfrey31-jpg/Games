@@ -5,7 +5,9 @@
 
   const app = {
     canvas: $('game'),
-    settings: { quality: window.innerWidth < 900 ? 'medium' : 'high', difficulty: 'normal', sound: true },
+    settings: { quality: window.innerWidth < 900 ? 'medium' : 'high', difficulty: 'normal', sound: true, actionCam: true, fastEnemy: false },
+    roster: RW.HEROES.map((h) => ({ name: h.name, cls: h.cls, xp: 0, rank: 0, kills: 0, missions: 0 })),
+    tips: new Set(),
     paused: false,
     game: null,
     menuWorld: null,
@@ -63,7 +65,7 @@
   function currentWorld() { return app.game ? app.game.world : app.menuWorld; }
 
   // ---------- Bildschirme ----------
-  const screens = ['screen-menu', 'screen-missions', 'screen-settings', 'screen-help', 'screen-pause', 'screen-result', 'screen-loading'];
+  const screens = ['screen-menu', 'screen-missions', 'screen-settings', 'screen-help', 'screen-pause', 'screen-result', 'screen-loading', 'screen-squad'];
   let backTarget = 'screen-menu';
   function show(id) {
     screens.forEach((s) => $(s).classList.toggle('show', s === id));
@@ -78,15 +80,55 @@
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'mission-card m-' + m.id + (app.completed.has(m.id) ? ' done' : '');
-      card.innerHTML = '<div class="mc-num">' + ['I', 'II', 'III'][i] + '</div>' +
+      card.innerHTML = '<div class="mc-num">' + ['I', 'II', 'III', 'IV', 'V'][i] + '</div>' +
         '<div class="mc-body"><div class="mc-name"></div><div class="mc-place"></div><p class="mc-desc"></p>' +
-        '<div class="mc-obj">' + RW.icon(m.objective === 'evac' ? 'exit' : m.objective === 'boss' ? 'crown' : 'flag', 16) + '<span></span></div></div>' +
+        '<div class="mc-obj">' + RW.icon(m.objective === 'evac' ? 'exit' : m.objective === 'boss' ? 'crown' : m.objective === 'survive' ? 'shield' : 'flag', 16) + '<span></span></div></div>' +
         (app.completed.has(m.id) ? '<div class="mc-done">' + RW.icon('check', 18) + ' Geschafft</div>' : '');
       card.querySelector('.mc-name').textContent = m.name;
       card.querySelector('.mc-place').textContent = m.place;
       card.querySelector('.mc-desc').textContent = m.desc;
       card.querySelector('.mc-obj span').textContent = m.objectiveText;
       card.addEventListener('click', () => { A.play('click'); startMission(i); });
+      list.appendChild(card);
+    });
+  }
+
+  // ---------- Truppe ----------
+  function buildSquad() {
+    const list = $('squad-list');
+    list.textContent = '';
+    app.roster.forEach((r) => {
+      const info = RW.CLASSES[r.cls];
+      const rk = RW.RANKS[r.rank];
+      const next = RW.RANKS[r.rank + 1];
+      const hex = '#' + info.color.toString(16).padStart(6, '0');
+      const card = document.createElement('div');
+      card.className = 'squad-card';
+      const pct = next ? Math.round((r.xp - rk.xp) / (next.xp - rk.xp) * 100) : 100;
+      card.innerHTML = '<div class="sq-head"><div class="portrait big" style="--c:' + hex + '">' + RW.icon(info.icon, 34) +
+        (r.rank ? '<span class="rank-badge">' + RW.icon(r.rank === 1 ? 'rank1' : 'rank2', 16) + '</span>' : '') + '</div>' +
+        '<div><div class="sq-name"></div><div class="sq-rank"></div></div></div>' +
+        '<div class="xp"><div class="xp-fill" style="width:' + pct + '%"></div></div><div class="xp-text"></div>' +
+        '<div class="sq-stats"></div><div class="sq-abilities"></div>';
+      card.querySelector('.sq-name').textContent = r.name;
+      card.querySelector('.sq-rank').textContent = rk.name + ' · ' + info.label;
+      card.querySelector('.xp-text').textContent = next ? r.xp + ' / ' + next.xp + ' EP bis ' + next.name : r.xp + ' EP · höchster Rang';
+      const stats = [['LP', info.hp + rk.hp], ['Zielen', info.attack.aim + rk.aim], ['Bewegung', info.mobility], ['Besiegt', r.kills]];
+      const st = card.querySelector('.sq-stats');
+      stats.forEach(([a, b]) => { const d = document.createElement('div'); d.innerHTML = '<span></span><strong></strong>'; d.firstChild.textContent = a; d.lastChild.textContent = String(b); st.appendChild(d); });
+      const ab = card.querySelector('.sq-abilities');
+      const keys = info.abilities.slice();
+      keys.splice(1, 0, info.promo);
+      keys.forEach((k) => {
+        const A2 = RW.ABILITIES[k];
+        const locked = A2.promo && r.rank < 1;
+        const row = document.createElement('div');
+        row.className = 'sq-ab' + (locked ? ' locked' : '') + (A2.promo ? ' promo' : '');
+        row.innerHTML = RW.icon(locked ? 'lock' : (k === 'attack' ? info.attack.icon : A2.icon), 18) + '<span></span>';
+        row.lastChild.textContent = (k === 'attack' ? info.attack.name : A2.name) + (locked ? ' – ab Veteran' : '');
+        row.title = k === 'attack' ? info.attack.desc : A2.desc;
+        ab.appendChild(row);
+      });
       list.appendChild(card);
     });
   }
@@ -101,6 +143,7 @@
   // ---------- Menü-Hintergrund ----------
   function enterMenu() {
     if (app.game) { app.game.destroy(); app.game = null; }
+    $('tipbox').classList.remove('show');
     app.paused = false;
     app.menuWorld = new RW.World(RW.MISSIONS[0], app.settings);
     app.menuWorld.map.activateFow(false);
@@ -116,6 +159,7 @@
   }
 
   function startMission(i) {
+    $('tipbox').classList.remove('show');
     show('screen-loading');
     $('loading-name').textContent = RW.MISSIONS[i].name;
     setTimeout(() => {
@@ -143,10 +187,31 @@
     show(null);
   }
 
-  app.missionEnded = function (win, stats, idx) {
+  app.missionEnded = function (win, stats, idx, game) {
     const m = RW.MISSIONS[idx];
     if (win) app.completed.add(m.id);
     A.play(win ? 'victory' : 'defeat');
+    // Erfahrung verteilen
+    const promos = [];
+    app.roster.forEach((r) => {
+      const u = game.heroes.find((h) => h.name === r.name);
+      const kills = game.heroKills[r.name] || 0;
+      let gain = kills;
+      if (win && u && !u.dead) gain += 1;
+      r.kills += kills;
+      r.missions++;
+      r.xp += gain;
+      const nr = RW.rankFor(r.xp);
+      if (nr > r.rank) {
+        r.rank = nr;
+        const info = RW.CLASSES[r.cls];
+        promos.push(r.name + ' ist jetzt ' + RW.RANKS[nr].name + (nr === 1 ? ' – neu: ' + RW.ABILITIES[info.promo].name : ' – mehr LP, Zielen und Krit'));
+      }
+    });
+    const pbox = $('result-promos');
+    pbox.textContent = '';
+    promos.forEach((t) => { const d = document.createElement('div'); d.innerHTML = RW.icon('star', 16) + '<span></span>'; d.lastChild.textContent = t; pbox.appendChild(d); });
+    if (promos.length) setTimeout(() => A.play('promote'), 900);
     $('result-title').textContent = win ? 'Sieg' : 'Niederlage';
     $('result-sub').textContent = m.name;
     $('screen-result').classList.toggle('lose', !win);
@@ -182,6 +247,11 @@
   on('btn-settings', () => { backTarget = 'screen-menu'; syncSettingsUi(); show('screen-settings'); });
   on('btn-help', () => { backTarget = 'screen-menu'; show('screen-help'); });
   on('missions-back', () => show('screen-menu'));
+  on('btn-squad', () => { buildSquad(); backTarget = 'screen-menu'; show('screen-squad'); });
+  on('btn-missions-squad', () => { buildSquad(); backTarget = 'screen-missions'; show('screen-squad'); });
+  on('squad-back', () => show(backTarget));
+  on('btn-result-squad', () => { buildSquad(); backTarget = 'screen-result'; show('screen-squad'); });
+  on('tip-ok', () => $('tipbox').classList.remove('show'));
   on('settings-back', () => show(backTarget));
   on('help-back', () => show(backTarget));
   on('btn-resume', resume);

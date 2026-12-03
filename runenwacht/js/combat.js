@@ -64,6 +64,14 @@
     const aim = atk.aim + (attacker.aimBonus || 0);
     let chance = aim;
     res.parts.push({ label: 'Zielen', value: aim, base: true });
+    if (attacker.rally) {
+      chance += attacker.rally;
+      res.parts.push({ label: 'Kriegsschrei', value: attacker.rally });
+    }
+    if (opts && opts.bonus) {
+      chance += opts.bonus;
+      res.parts.push({ label: opts.bonusLabel || 'Bonus', value: opts.bonus });
+    }
 
     const cover = RW.coverAgainst(map, target, attacker);
     res.cover = cover;
@@ -97,12 +105,13 @@
     }
 
     res.chance = Math.max(5, Math.min(95, Math.round(chance)));
-    res.crit = opts && opts.overwatch ? 0 : atk.crit;
+    res.crit = opts && opts.overwatch ? 0 : atk.crit + (attacker.critBonus || 0);
     if (!cover && !(opts && opts.overwatch)) {
       res.crit += 30;
       res.flanked = true;
     }
     res.crit = Math.min(100, res.crit);
+    if (opts && opts.dmgBonus) res.dmg = [atk.dmg[0] + opts.dmgBonus, atk.dmg[1] + opts.dmgBonus];
     res.ok = true;
     return res;
   };
