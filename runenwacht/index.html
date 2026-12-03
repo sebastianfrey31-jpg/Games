@@ -6,59 +6,195 @@
   <title>Runenwacht</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
-  <canvas id="game"></canvas>
-
+<body class="in-menu">
+  <canvas id="game" tabindex="0"></canvas>
+  <div id="vignette"></div>
   <div id="labels"></div>
 
+  <!-- ================= Spiel-Oberfläche ================= -->
   <div id="hud">
-    <div id="top-bar">
-      <div id="turn-label">Runde 1</div>
+    <section id="objective" class="panel">
+      <div id="obj-title"></div>
+      <div id="obj-text"></div>
+      <div id="obj-progress"></div>
+    </section>
+
+    <div id="turn" class="player">
+      <div id="turn-num">Runde 1</div>
+      <div id="turn-phase">Euer Zug</div>
       <div id="hint"></div>
     </div>
-    <div id="tile-info"></div>
-    <div id="target-panel">
+
+    <div id="top-buttons">
+      <button id="btn-sound" class="icon-btn" type="button" aria-label="Ton an oder aus"></button>
+      <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    </div>
+
+    <div id="unit-cards"></div>
+    <div id="ability-bar"></div>
+    <button id="end-turn" type="button"><span>Runde beenden</span><kbd>Enter</kbd></button>
+
+    <section id="target-panel" class="panel">
       <div id="tp-title"></div>
       <div class="tp-main">
-        <div><div id="tp-chance"></div><div class="tp-sub">Treffer</div></div>
-        <div class="tp-side"><div id="tp-crit"></div><div id="tp-dmg"></div></div>
+        <div><div id="tp-big"></div><div id="tp-sub"></div></div>
+        <div id="tp-side"></div>
       </div>
-      <ul id="tp-parts"></ul>
+      <ul id="tp-list"></ul>
       <div id="tp-count"></div>
       <div class="tp-buttons">
-        <button id="tp-fire" type="button">Feuer! (Enter)</button>
-        <button id="tp-cancel" type="button">Abbrechen (Esc)</button>
+        <button id="tp-confirm" type="button">Angreifen</button>
+        <button id="tp-cancel" type="button">Abbrechen</button>
       </div>
-    </div>
-    <div id="action-bar">
-      <button id="btn-attack" type="button"><kbd>1</kbd> <span id="btn-attack-name">Angriff</span></button>
-      <button id="btn-hunker" type="button"><kbd>2</kbd> Abducken</button>
-    </div>
-    <div id="bottom-bar">
-      <div id="unit-cards"></div>
-      <button id="end-turn" type="button">Runde beenden</button>
-    </div>
-    <div id="help">
-      Linksklick: auswählen / bewegen / Gegner angreifen &middot; 1: Angriff &middot; 2: Abducken &middot; Q / E: Kamera drehen &middot; Mausrad: Zoom &middot;
-      WASD oder rechte Maus ziehen: Kamera schieben &middot; Tab: nächste Einheit &middot;
-      Leertaste: Kamera auf Einheit &middot; Enter: Runde beenden
-    </div>
-    <div id="banner"></div>
-    <div id="victory">
-      <div class="v-title">Sieg!</div>
-      <div class="v-text">Das Dorf ist sicher. Die Runenwacht hat alle Gegner besiegt.</div>
-      <button id="restart" type="button">Nochmal spielen</button>
-    </div>
-    <div id="error"></div>
+    </section>
+
+    <div id="banner"><div class="b-title"></div><div class="b-sub"></div></div>
   </div>
+
+  <div id="cursor-tip"><div id="tip-title"></div><div id="tip-line"></div></div>
+  <div id="tooltip"><div class="tt-name"></div><div class="tt-cost"></div><div class="tt-desc"></div><div class="tt-why"></div></div>
+
+  <!-- ================= Menüs ================= -->
+  <section id="screen-menu" class="screen">
+    <div class="menu-col">
+      <div class="crest"><svg class="crest-svg" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3L60 32 32 61 4 32z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M32 11L52 32 32 53 12 32z" fill="none" stroke="currentColor" stroke-width="1" opacity=".5"/><path d="M27 19v27M27 19l11 7-11 7 11 13" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <h1 class="game-title">Runenwacht</h1>
+      <p class="tagline">Rundentaktik in den Grenzlanden</p>
+      <nav class="menu-buttons">
+        <button id="btn-campaign" class="menu-btn primary" type="button">Feldzug beginnen</button>
+        <button id="btn-help" class="menu-btn" type="button">Anleitung</button>
+        <button id="btn-settings" class="menu-btn" type="button">Einstellungen</button>
+      </nav>
+      <p class="menu-foot">Vier Helden · Drei Missionen · Ein Orden</p>
+    </div>
+  </section>
+
+  <section id="screen-missions" class="screen dim">
+    <div class="screen-inner wide">
+      <h2>Feldzug</h2>
+      <p class="screen-lead">Wähle eine Mission. Jede steht für sich – du kannst in beliebiger Reihenfolge spielen.</p>
+      <div id="mission-list"></div>
+      <button id="missions-back" class="menu-btn small" type="button">Zurück</button>
+    </div>
+  </section>
+
+  <section id="screen-settings" class="screen dim">
+    <div class="screen-inner panel">
+      <h2>Einstellungen</h2>
+      <div class="setting">
+        <div class="set-label">Grafik</div>
+        <div class="seg">
+          <button type="button" data-set="quality" data-val="high">Hoch</button>
+          <button type="button" data-set="quality" data-val="medium">Mittel</button>
+          <button type="button" data-set="quality" data-val="low">Niedrig</button>
+        </div>
+      </div>
+      <div class="setting">
+        <div class="set-label">Schwierigkeit</div>
+        <div class="seg">
+          <button type="button" data-set="difficulty" data-val="normal">Normal</button>
+          <button type="button" data-set="difficulty" data-val="hard">Schwer</button>
+        </div>
+      </div>
+      <div class="setting">
+        <div class="set-label">Ton</div>
+        <div class="seg">
+          <button type="button" data-set="sound" data-val="true">An</button>
+          <button type="button" data-set="sound" data-val="false">Aus</button>
+        </div>
+      </div>
+      <p class="set-note">Schwierigkeit gilt ab der nächsten Mission. „Niedrig“ schaltet Schatten und Leuchteffekte ab.</p>
+      <button id="settings-back" class="menu-btn small" type="button">Zurück</button>
+    </div>
+  </section>
+
+  <section id="screen-help" class="screen dim">
+    <div class="screen-inner panel help">
+      <h2>Anleitung</h2>
+      <div class="help-grid">
+        <div>
+          <h3>Ablauf</h3>
+          <p>Jeder Held hat pro Runde <b>2 Aktionen</b>. Bewegen kostet 1 Aktion (blauer Bereich) oder 2 (gelber Bereich). Angriffe und die meisten Fähigkeiten beenden den Zug des Helden.</p>
+          <p>Gegner sind im <b>Nebel</b> verborgen, bis ein Held sie sieht. Dann werden sie aktiv und suchen Deckung.</p>
+          <h3>Deckung</h3>
+          <p>Schilde zeigen Deckung am Zielfeld: groß = volle Deckung (−40 Treffer), klein = halbe (−20). Ungedeckte Ziele werden leichter kritisch getroffen.</p>
+        </div>
+        <div>
+          <h3>Helden</h3>
+          <ul class="help-list">
+            <li><b>Ritter</b> – Schwerthieb, Schildwall</li>
+            <li><b>Bogenschützin</b> – große Reichweite, Wache</li>
+            <li><b>Magier</b> – Feuerball zerstört Deckung</li>
+            <li><b>Priesterin</b> – heilt Verbündete</li>
+          </ul>
+          <h3>Steuerung</h3>
+          <ul class="help-list keys">
+            <li><kbd>Klick</kbd> auswählen, bewegen, angreifen</li>
+            <li><kbd>1</kbd>–<kbd>4</kbd> Fähigkeiten</li>
+            <li><kbd>Tab</kbd> nächster Held / nächstes Ziel</li>
+            <li><kbd>Q</kbd> <kbd>E</kbd> Kamera drehen · <kbd>Mausrad</kbd> Zoom</li>
+            <li><kbd>WASD</kbd> / rechte Maus ziehen: Kamera schieben</li>
+            <li><kbd>Enter</kbd> bestätigen / Runde beenden · <kbd>Esc</kbd> zurück</li>
+          </ul>
+        </div>
+      </div>
+      <button id="help-back" class="menu-btn small" type="button">Zurück</button>
+    </div>
+  </section>
+
+  <section id="screen-pause" class="screen dim">
+    <div class="screen-inner panel narrow">
+      <h2>Pause</h2>
+      <nav class="menu-buttons">
+        <button id="btn-resume" class="menu-btn primary" type="button">Weiterspielen</button>
+        <button id="btn-restart" class="menu-btn" type="button">Mission neu starten</button>
+        <button id="btn-pause-help" class="menu-btn" type="button">Anleitung</button>
+        <button id="btn-pause-settings" class="menu-btn" type="button">Einstellungen</button>
+        <button id="btn-quit" class="menu-btn" type="button">Hauptmenü</button>
+      </nav>
+    </div>
+  </section>
+
+  <section id="screen-result" class="screen dim">
+    <div class="screen-inner panel narrow result">
+      <div class="result-crest"><svg class="crest-svg" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3L60 32 32 61 4 32z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M32 11L52 32 32 53 12 32z" fill="none" stroke="currentColor" stroke-width="1" opacity=".5"/><path d="M27 19v27M27 19l11 7-11 7 11 13" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <h2 id="result-title">Sieg</h2>
+      <div id="result-sub"></div>
+      <div id="result-stats"></div>
+      <p id="result-text"></p>
+      <nav class="menu-buttons">
+        <button id="btn-next" class="menu-btn primary" type="button">Nächste Mission</button>
+        <button id="btn-retry" class="menu-btn" type="button">Nochmal spielen</button>
+        <button id="btn-result-menu" class="menu-btn" type="button">Hauptmenü</button>
+      </nav>
+    </div>
+  </section>
+
+  <section id="screen-loading" class="screen dim">
+    <div class="loading-box">
+      <div class="spinner"></div>
+      <div id="loading-name"></div>
+    </div>
+  </section>
+
+  <div id="loading-intro"><div class="crest"><svg class="crest-svg" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3L60 32 32 61 4 32z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M32 11L52 32 32 53 12 32z" fill="none" stroke="currentColor" stroke-width="1" opacity=".5"/><path d="M27 19v27M27 19l11 7-11 7 11 13" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div>Runenwacht wird geladen …</div></div>
+  <div id="error"></div>
 
   <script src="vendor/three.min.js"></script>
   <script src="js/config.js"></script>
+  <script src="js/missions.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/effects.js"></script>
   <script src="js/map.js"></script>
+  <script src="js/world.js"></script>
   <script src="js/pathfinding.js"></script>
   <script src="js/units.js"></script>
   <script src="js/combat.js"></script>
+  <script src="js/ai.js"></script>
   <script src="js/camera.js"></script>
+  <script src="js/game.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
