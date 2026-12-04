@@ -12,19 +12,29 @@
     constructor(def, map, scene, x, z, side, diff) {
       this.side = side || 'hero';
       this.cls = def.cls;
-      this.info = this.side === 'hero' ? RW.CLASSES[def.cls] : RW.ENEMY_TYPES[def.cls];
-      this.name = def.name || this.info.label;
+      this.info = this.side === 'enemy' ? RW.ENEMY_TYPES[def.cls] : this.side === 'npc' ? RW.NPC_TYPES[def.cls] : RW.CLASSES[def.cls];
+      this.name = def.name || this.info.name || this.info.label;
+      this.id = def.id || null;
       this.rank = def.rank || 0;
-      const rk = RW.RANKS[this.rank];
-      this.maxHp = this.info.hp + (this.side === 'enemy' && diff ? diff.hp : 0) + (this.side === 'hero' ? rk.hp : 0);
-      this.aimBonus = this.side === 'enemy' && diff ? diff.aim : this.side === 'hero' ? rk.aim : 0;
-      this.critBonus = this.side === 'hero' ? rk.crit : 0;
+      this.summoned = !!def.summoned;
+      const st = def.stats || {};
+      this.maxHp = st.maxHp || (this.info.hp + (this.side === 'enemy' && diff ? diff.hp : 0) + (def.hpBonus || 0));
+      this.aimBonus = (st.aimBonus || 0) + (this.side === 'enemy' && diff ? diff.aim : 0) + (def.aimBonus || 0);
+      this.critBonus = st.critBonus || 0;
+      this.dmgBonus = st.dmgBonus || 0;
+      this.dmgReduce = st.dmgReduce || 0;
+      this.flankDmg = st.flankDmg || 0;
+      this.defense = (st.defense || 0) + (this.info.defense || 0);
+      this.mob = st.mobility || this.info.mobility;
+      this.wolfBuff = !!st.wolfBuff;
+      this.status = {};
       this.shield = 0;
       this.speedMul = 1;
+      this.fly = !!(this.info.ghost || this.info.flying);
       if (this.side === 'hero') {
-        this.abilities = this.info.abilities.slice();
-        if (this.rank >= 1) this.abilities.splice(1, 0, this.info.promo);
-      }
+        this.abilities = (st.abilities || this.info.abilities).slice();
+        this.items = (st.items || []).slice();
+      } else this.abilities = [];
       this.hp = this.maxHp;
       this.ap = 2;
       this.x = x;
@@ -48,14 +58,15 @@
           this.mats.push({ m: m.material, e: m.material.emissive.clone(), i: m.material.emissiveIntensity });
         }
       });
-      this.teamRing = ringMesh(this.side === 'hero' ? 0xe6ddcc : 0xc0181f, 0.58, 0.68, 0.45);
+      this.teamRing = ringMesh(this.side === 'hero' ? 0xe6ddcc : this.side === 'npc' ? 0x7ac08a : 0xc0181f, 0.58, 0.68, 0.45);
       this.bubble = new THREE.Mesh(new THREE.SphereGeometry(1.05, 20, 14),
         new THREE.MeshBasicMaterial({ color: 0x6ab8ff, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
       this.bubble.position.y = 1.0;
       this.bubble.visible = false;
       this.root.add(this.mesh, this.teamRing, this.bubble);
       this.root.position.copy(map.toWorld(x, z));
-      this.mesh.rotation.y = this.side === 'hero' ? Math.PI : 0;
+      this.root.position.y = this.baseY;
+      this.mesh.rotation.y = this.side === 'enemy' ? 0 : Math.PI;
       this.baseScale = this.mesh.scale.x;
       this.phase = Math.random() * 6;
       this.path = null;
@@ -64,13 +75,26 @@
       scene.add(this.root);
     }
 
-    get mobility() { return this.info.mobility; }
+    get mobility() { return this.status.root > 0 ? 0 : this.mob; }
+    get baseY() { return this.map.heightAt(this.x, this.z) + (this.fly ? 0.5 : 0); }
+    has(k) { return (this.status[k] || 0) > 0; }
+
+    // Assassine im Schatten: halb durchsichtig
+    setHidden(on) {
+      this.hidden = on;
+      this.mesh.traverse((m) => {
+        if (!m.isMesh) return;
+        m.material.transparent = on || m.material.userData.wasTransparent;
+        if (m.material.userData.op === undefined) { m.material.userData.op = m.material.opacity; m.material.userData.wasTransparent = m.material.transparent && !on; }
+        m.material.opacity = on ? 0.35 : m.material.userData.op;
+      });
+    }
     get attack() { return this.info.attack; }
     get moving() { return !!this.path; }
     get alive() { return !this.dead && !this.evacuated; }
     get pos() { return this.root.position; }
-    get headPos() { return this.root.position.clone().setY(2.35 * this.baseScale); }
-    get chestPos() { return this.root.position.clone().setY(1.15 * this.baseScale); }
+    get headPos() { return this.root.position.clone().setY(this.baseY + 2.35 * this.baseScale); }
+    get chestPos() { return this.root.position.clone().setY(this.baseY + 1.15 * this.baseScale); }
 
     setVisible(v) { this.root.visible = v; }
 
@@ -107,7 +131,7 @@
       return new Promise((resolve) => { this.anim = { type: 'die', t: 0, onGone: resolve }; });
     }
 
-    rise() { this.anim = { type: 'rise', t: 0 }; this.root.position.y = -2; }
+    rise() { this.anim = { type: 'rise', t: 0 }; this.root.position.y = this.baseY - 2; }
 
     evac() {
       this.evacuated = true;
@@ -124,6 +148,7 @@
         });
       }
       // schwebende Totenköpfe des Nekromanten
+      if (this.cls === 'dragon' || this.cls === 'lich' || this.cls === 'ghost') RW.Models.animate(this.mesh, time);
       if (this.cls === 'necromancer') {
         RW.Models.animate(this.mesh, time);
         if (!this.anim && !this.path) this.mesh.position.y = 0.15 + Math.sin(time * 1.5) * 0.08;
@@ -155,7 +180,7 @@
         } else if (a.type === 'die') {
           const k = Math.min(1, a.t / 1.4);
           this.mesh.rotation.x = -Math.min(1, k * 2.2) * Math.PI / 2;
-          pos.y = -Math.max(0, k - 0.55) * 2.2;
+          pos.y = (a.y0 === undefined ? (a.y0 = pos.y) : a.y0) - Math.max(0, k - 0.55) * 2.2;
           if (k >= 1) {
             this.scene.remove(this.root);
             this.anim = null;
@@ -163,11 +188,11 @@
           }
         } else if (a.type === 'rise') {
           const k = Math.min(1, a.t / 1.2);
-          pos.y = -2 + 2 * (1 - Math.pow(1 - k, 3));
-          if (k >= 1) { pos.y = 0; this.anim = null; }
+          pos.y = this.baseY - 2 + 2 * (1 - Math.pow(1 - k, 3));
+          if (k >= 1) { pos.y = this.baseY; this.anim = null; }
         } else if (a.type === 'evac') {
           const k = Math.min(1, a.t / 1.2);
-          pos.y = k * k * 6;
+          pos.y = (a.y0 === undefined ? (a.y0 = pos.y) : a.y0) + k * k * 6;
           this.mesh.scale.setScalar(this.baseScale * (1 - k * 0.7));
           if (k >= 1) {
             this.scene.remove(this.root);
@@ -200,7 +225,8 @@
           this.path.shift();
           const finish = () => {
             this.path = null;
-            pos.y = 0;
+            this.walkY = undefined;
+            pos.y = this.baseY;
             this.mesh.rotation.z = 0;
             const cb = this.onDone;
             this.onDone = null;
@@ -217,13 +243,18 @@
         } else {
           pos.x += (dx / len) * step;
           pos.z += (dz / len) * step;
-          pos.y = Math.abs(Math.sin(time * 13)) * 0.09;
+          const fx = this.x + (pos.x - this.map.toWorld(this.x, this.z).x) / RW.TILE;
+          const fz = this.z + (pos.z - this.map.toWorld(this.x, this.z).z) / RW.TILE;
+          const hy = this.map.heightAt(Math.round(fx), Math.round(fz)) + (this.fly ? 0.5 : 0);
+          if (this.walkY === undefined) this.walkY = pos.y;
+          this.walkY += (hy - this.walkY) * Math.min(1, dt * 12);
+          pos.y = this.walkY + (this.fly ? 0 : Math.abs(Math.sin(time * 13)) * 0.09);
           this.mesh.rotation.z = Math.sin(time * 13) * 0.04;
         }
       } else if (!this.dead && !this.path) {
         const s = this.baseScale * (1 + Math.sin(time * 2 + this.phase) * 0.018);
         this.mesh.scale.set(this.baseScale, s, this.baseScale);
-        const target = this.hunkered ? -0.28 : 0;
+        const target = this.baseY + (this.hunkered ? -0.28 : 0) + (this.fly ? Math.sin(time * 1.8 + this.phase) * 0.12 : 0);
         this.root.position.y += (target - this.root.position.y) * Math.min(1, dt * 8);
       }
     }

@@ -5,12 +5,22 @@
     { cls: 'archer', name: 'Sera', kind: 'Bogenschützin · 6 LP', text: 'Kapuze mit dunklem Gesicht, grüner Schal, Langbogen und Köcher mit grün befiederten Pfeilen.' },
     { cls: 'mage', name: 'Morwen', kind: 'Magier · 5 LP', text: 'Breitkrempiger Spitzhut, grauer Bart, violette Runen am Saum und ein Stab mit leuchtendem Kristall.' },
     { cls: 'priest', name: 'Elia', kind: 'Priesterin · 6 LP', text: 'Schleier, goldener Heiligenschein, Sonnenstab und ein goldbesticktes Ordensband.' },
+    { cls: 'assassin', name: 'Assassine', kind: 'Neue Klasse · 5 LP', text: 'Maske und Kapuze, roter Schal, zwei Dolche. Kann sich im Schatten verbergen.' },
+    { cls: 'gunner', name: 'Kanonier', kind: 'Neue Klasse · 8 LP', text: 'Zwerg mit Rauschebart, Eisenhelm und schwerer Handkanone auf der Schulter.' },
+    { cls: 'druid', name: 'Druidin', kind: 'Neue Klasse · 6 LP', text: 'Blätterumhang, Geweihkrone und ein Stab mit grün leuchtender Knospe. Ruft Wölfe.' },
+    { cls: 'wolf', name: 'Wolf', kind: 'Beschworen · 5 LP', text: 'Grauer Wolf der Druidin mit eisblauen Augen.' },
     { cls: 'skeleton', name: 'Skelett', kind: 'Untot · 3 LP', text: 'Knochengerüst mit glühend roten Augen, rostiger Klinge und morschem Rundschild.', enemy: true },
     { cls: 'orc', name: 'Ork-Krieger', kind: 'Ork · 6 LP', text: 'Breite Schultern mit Eisenpanzern und Stacheln, Hauer, orange glühende Augen, schwere Axt.', enemy: true },
     { cls: 'goblin', name: 'Goblin-Schütze', kind: 'Goblin · 3 LP', text: 'Klein und gebückt, riesige Ohren, gelbe Augen, Spitzhaube und Kurzbogen.', enemy: true },
     { cls: 'warg', name: 'Warg', kind: 'Bestie · 4 LP', text: 'Schneller Wolf mit Stachelkamm auf dem Rücken, roten Augen und gefletschten Zähnen.', enemy: true },
     { cls: 'warchief', name: 'Grumak', kind: 'Ork-Häuptling · Boss · 12 LP', text: 'Hörnerhelm, Pelzkragen, Kriegsbanner auf dem Rücken und eine riesige Doppelaxt.', enemy: true },
+    { cls: 'troll', name: 'Troll', kind: 'Bestie · 10 LP', text: 'Riesig und gebückt, mit Moos bewachsen und einer schweren Keule. Regeneriert.', enemy: true },
+    { cls: 'spider', name: 'Riesenspinne', kind: 'Bestie · 4 LP', text: 'Acht Beine, sechs rote Augen, giftige Kieferzangen. Spinnt Netze.', enemy: true },
+    { cls: 'ghost', name: 'Geist', kind: 'Untot · 4 LP', text: 'Durchscheinender Schemen, der durch Wände gleitet und Angst verbreitet.', enemy: true },
+    { cls: 'cultist', name: 'Kultist', kind: 'Mensch · 5 LP', text: 'Blutrote Robe, leuchtendes Siegel, ein dunkles Buch. Schützt andere mit Schilden.', enemy: true },
     { cls: 'necromancer', name: 'Nekromant', kind: 'Untot · Boss · 10 LP', text: 'Zerfetzte Robe, Totenschädel mit giftgrünen Augen, Stab mit violetter Kugel, kreisende Schädel.', enemy: true },
+    { cls: 'dragon', name: 'Vyrnax', kind: 'Drache · Boss · 26 LP', text: 'Gewaltiger Drache mit Hörnern, Flügeln und Glutaugen. Speit Feuer.', enemy: true },
+    { cls: 'lich', name: 'Morgath', kind: 'Lich-König · Endgegner · 24 LP', text: 'Gekrönter Totenkönig in eisblauem Licht, schwebend, mit Frostkristall-Stab.', enemy: true },
   ];
 
   const canvas = document.getElementById('c');
@@ -51,7 +61,7 @@
 
   const figures = ROSTER.map((r, i) => {
     const root = new THREE.Group();
-    const x = (i - (ROSTER.length - 1) / 2) * 2.3;
+    const x = (i - (ROSTER.length - 1) / 2) * 2.6;
     root.position.set(x, 0, -Math.abs(x) * 0.12);
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 0.22, 24),
       new THREE.MeshStandardMaterial({ color: 0x1e1b1f, roughness: 0.9, metalness: 0.2 }));
@@ -101,7 +111,7 @@
   const all = document.createElement('button');
   all.type = 'button';
   all.textContent = 'Alle';
-  all.addEventListener('click', () => { sel = -1; goal.set(0, 1.2, -1); dist = 27; document.querySelectorAll('nav button').forEach((b) => b.classList.remove('on')); all.classList.add('on'); });
+  all.addEventListener('click', () => { sel = -1; goal.set(0, 1.2, -3); dist = 46; document.querySelectorAll('nav button').forEach((b) => b.classList.remove('on')); all.classList.add('on'); });
   nav.appendChild(all);
 
   let drag = null;

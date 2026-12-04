@@ -62,22 +62,78 @@
       <h1 class="game-title">Runenwacht</h1>
       <p class="tagline">Rundentaktik in den Grenzlanden</p>
       <nav class="menu-buttons">
-        <button id="btn-campaign" class="menu-btn primary" type="button">Feldzug beginnen</button>
-        <button id="btn-squad" class="menu-btn" type="button">Truppe</button>
+        <button id="btn-continue" class="menu-btn primary" type="button">Kampagne fortsetzen</button>
+        <button id="btn-new" class="menu-btn" type="button">Neue Kampagne</button>
+        <button id="btn-quick" class="menu-btn" type="button">Schnelles Gefecht</button>
+        <button id="btn-save" class="menu-btn" type="button">Speicherstand</button>
         <button id="btn-help" class="menu-btn" type="button">Anleitung</button>
         <button id="btn-settings" class="menu-btn" type="button">Einstellungen</button>
       </nav>
-      <p class="menu-foot">Vier Helden · Fünf Missionen · Ein Orden</p>
+      <p class="menu-foot" id="menu-foot">Sieben Kapitel · Ein Orden · Der Lich-König</p>
     </div>
   </section>
 
-  <section id="screen-missions" class="screen dim">
+  <section id="screen-campaign" class="screen dim">
+    <div class="camp">
+      <header class="camp-head">
+        <div class="camp-title"><div id="camp-chapter"></div><div id="camp-day"></div></div>
+        <nav class="camp-tabs" id="camp-tabs">
+          <button type="button" data-tab="map">Weltkarte</button>
+          <button type="button" data-tab="troop">Truppe</button>
+          <button type="button" data-tab="shop">Händler</button>
+          <button type="button" data-tab="recruit">Rekrutieren</button>
+          <button type="button" data-tab="fallen">Gefallene</button>
+        </nav>
+        <div class="camp-gold" id="camp-gold"></div>
+      </header>
+      <div id="camp-body"></div>
+      <footer class="camp-foot"><button id="camp-menu" class="menu-btn small" type="button">Hauptmenü</button><span id="camp-saved"></span></footer>
+    </div>
+  </section>
+
+  <section id="screen-deploy" class="screen dim">
     <div class="screen-inner wide">
-      <div class="screen-head"><div><h2>Feldzug</h2>
-      <p class="screen-lead">Wähle eine Mission. Deine Helden sammeln Erfahrung und steigen im Rang auf.</p></div>
-      <button id="btn-missions-squad" class="menu-btn small" type="button">Truppe ansehen</button></div>
-      <div id="mission-list"></div>
-      <button id="missions-back" class="menu-btn small" type="button">Zurück</button>
+      <h2 id="dep-title"></h2>
+      <div id="dep-brief" class="panel dep-brief"></div>
+      <h3 class="dep-h">Wähle bis zu 4 Helden</h3>
+      <div id="dep-list"></div>
+      <div class="dep-buttons"><button id="dep-back" class="menu-btn small" type="button">Zurück</button><button id="dep-go" class="menu-btn primary" type="button">Einsatz beginnen</button></div>
+    </div>
+  </section>
+
+  <section id="screen-save" class="screen dim">
+    <div class="screen-inner panel">
+      <h2>Speicherstand</h2>
+      <p class="screen-lead" id="save-where"></p>
+      <h3 class="dep-h">Speichercode</h3>
+      <p class="set-note">Mit diesem Code setzt du deine Kampagne auf einem anderen Gerät oder Browser fort.</p>
+      <textarea id="save-code" readonly spellcheck="false"></textarea>
+      <button id="save-copy" class="menu-btn small" type="button">Code kopieren</button>
+      <h3 class="dep-h">Code laden</h3>
+      <textarea id="save-import" placeholder="RW1-…" spellcheck="false"></textarea>
+      <div id="save-msg"></div>
+      <div class="dep-buttons"><button id="save-back" class="menu-btn small" type="button">Zurück</button><button id="save-load" class="menu-btn primary" type="button">Code laden</button></div>
+    </div>
+  </section>
+
+  <section id="screen-quick" class="screen dim">
+    <div class="screen-inner panel">
+      <h2>Schnelles Gefecht</h2>
+      <p class="screen-lead">Eine zufällige Karte mit einer festen Truppe. Zählt nicht für die Kampagne.</p>
+      <div class="setting"><div class="set-label">Auftrag</div><div class="seg">
+        <button type="button" data-quick="type" data-val="eliminate">Säubern</button>
+        <button type="button" data-quick="type" data-val="rescue">Befreien</button>
+        <button type="button" data-quick="type" data-val="artifact">Artefakt</button>
+        <button type="button" data-quick="type" data-val="escort">Geleitschutz</button>
+      </div></div>
+      <div class="setting"><div class="set-label">Gebiet</div><div class="seg" id="quick-biomes"></div></div>
+      <div class="setting"><div class="set-label">Truppe</div><div class="seg">
+        <button type="button" data-quick="rank" data-val="0">Rekruten</button>
+        <button type="button" data-quick="rank" data-val="1">Veteranen</button>
+        <button type="button" data-quick="rank" data-val="2">Meister</button>
+      </div></div>
+      <div class="setting"><div class="set-label">Helden</div><div class="seg wrap" id="quick-classes"></div></div>
+      <div class="dep-buttons"><button id="quick-back" class="menu-btn small" type="button">Zurück</button><button id="quick-go" class="menu-btn primary" type="button">Los</button></div>
     </div>
   </section>
 
@@ -120,7 +176,7 @@
           <button type="button" data-set="sound" data-val="false">Aus</button>
         </div>
       </div>
-      <p class="set-note">Schwierigkeit gilt ab der nächsten Mission. „Niedrig“ schaltet Schatten und Leuchteffekte ab.</p>
+      <p class="set-note">Schwierigkeit gilt für neue Kampagnen und Schnelle Gefechte. „Niedrig“ schaltet Schatten und Leuchteffekte ab.</p>
       <button id="settings-back" class="menu-btn small" type="button">Zurück</button>
     </div>
   </section>
@@ -132,28 +188,24 @@
         <div>
           <h3>Ablauf</h3>
           <p>Jeder Held hat pro Runde <b>2 Aktionen</b>. Bewegen kostet 1 Aktion (blauer Bereich) oder 2 (gelber Bereich). Angriffe und die meisten Fähigkeiten beenden den Zug des Helden.</p>
-          <p>Gegner sind im <b>Nebel</b> verborgen, bis ein Held sie sieht. Dann werden sie aktiv und suchen Deckung.</p>
-          <h3>Deckung</h3>
-          <p>Schilde zeigen Deckung am Zielfeld: groß = volle Deckung (−40 Treffer), klein = halbe (−20). Ungedeckte Ziele werden leichter kritisch getroffen.</p>
+          <h3>Tarnung</h3>
+          <p>Viele Missionen beginnen <b>verborgen</b>: Ihr seht Gegner, sie euch aber nicht. <b>Rote Felder</b> zeigen, wo eine Wache euch bemerkt. Greift ihr an, ist die Tarnung weg – stellt vorher Helden auf <b>Wache</b>, dann schießen sie auf die überraschten Gegner (Hinterhalt).</p>
+          <h3>Deckung und Gelände</h3>
+          <p>Volle Deckung −40, halbe −20 Treffer. Von einer <b>Anhöhe</b> trifft man besser (+10). <b>Rauch</b> schützt (−20). Feuerball und Sprengladung reißen Deckung und Mauern ein, <b>Feuer</b> auf dem Boden lässt Einheiten brennen.</p>
+          <h3>Zustände</h3>
+          <p><b>Brennt</b>/<b>Gift</b> schaden jede Runde, <b>Betäubt</b> kostet einen Zug, <b>Gefesselt</b> verhindert Bewegung, <b>Angst</b> senkt das Zielen.</p>
         </div>
         <div>
-          <h3>Helden</h3>
-          <ul class="help-list">
-            <li><b>Ritter</b> – Schwerthieb, Schildwall</li>
-            <li><b>Bogenschützin</b> – große Reichweite, Wache</li>
-            <li><b>Magier</b> – Feuerball zerstört Deckung</li>
-            <li><b>Priesterin</b> – heilt Verbündete</li>
-          </ul>
-          <p>Ab Rang <b>Veteran</b> lernt jeder Held eine neue Fähigkeit: Ansturm, Gezielter Schuss, Kettenblitz oder Lichtschild.</p>
-          <h3>Symbole über Gegnern</h3>
-          <p>Fährst du über ein Feld, zeigt ein <b>goldenes Fadenkreuz</b>, wen du von dort flankierst, und ein <b>rotes Auge</b>, wer dich dort ungedeckt sieht. Fässer explodieren bei Feuer.</p>
+          <h3>Kampagne</h3>
+          <p>Auf der <b>Weltkarte</b> wählst du Einsätze: Hauptmissionen bringen die Geschichte voran, Nebenmissionen bringen Gold und Beute. Verwundete Helden fallen für einige Einsätze aus. <b>Gefallene Helden sind für immer verloren.</b></p>
+          <p>Im Lager kaufst du Waffen, Rüstungen und Tränke, heilst Verwundete und wirbst neue Helden an. Ab <b>Veteran</b> und <b>Meister</b> wählt jeder Held eine von zwei neuen Fähigkeiten.</p>
           <h3>Steuerung</h3>
           <ul class="help-list keys">
             <li><kbd>Klick</kbd> auswählen, bewegen, angreifen</li>
-            <li><kbd>1</kbd>–<kbd>4</kbd> Fähigkeiten</li>
+            <li><kbd>1</kbd>–<kbd>9</kbd> Fähigkeiten und Gegenstände</li>
             <li><kbd>Tab</kbd> nächster Held / nächstes Ziel</li>
             <li><kbd>Q</kbd> <kbd>E</kbd> Kamera drehen · <kbd>Mausrad</kbd> Zoom</li>
-            <li><kbd>WASD</kbd> / rechte Maus ziehen: Kamera schieben</li>
+            <li><kbd>WASD</kbd> / Maus ziehen: Kamera schieben</li>
             <li><kbd>Enter</kbd> bestätigen / Runde beenden · <kbd>Esc</kbd> zurück</li>
           </ul>
         </div>
@@ -184,20 +236,10 @@
       <div id="result-promos"></div>
       <p id="result-text"></p>
       <nav class="menu-buttons">
-        <button id="btn-next" class="menu-btn primary" type="button">Nächste Mission</button>
-        <button id="btn-result-squad" class="menu-btn" type="button">Truppe ansehen</button>
+        <button id="btn-next" class="menu-btn primary" type="button">Zurück ins Lager</button>
         <button id="btn-retry" class="menu-btn" type="button">Nochmal spielen</button>
         <button id="btn-result-menu" class="menu-btn" type="button">Hauptmenü</button>
       </nav>
-    </div>
-  </section>
-
-  <section id="screen-squad" class="screen dim">
-    <div class="screen-inner wide">
-      <h2>Die Runenwacht</h2>
-      <p class="screen-lead">Helden erhalten 1 EP pro besiegtem Feind (Bosse 3) und 1 EP für jede gewonnene Mission, die sie überleben. Ab Veteran lernen sie eine neue Fähigkeit.</p>
-      <div id="squad-list"></div>
-      <button id="squad-back" class="menu-btn small" type="button">Zurück</button>
     </div>
   </section>
 
@@ -226,7 +268,11 @@
   <script src="js/combat.js"></script>
   <script src="js/ai.js"></script>
   <script src="js/camera.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/mapgen.js"></script>
+  <script src="js/campaign.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/abilities.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

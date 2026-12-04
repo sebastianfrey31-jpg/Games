@@ -132,6 +132,12 @@
       return e;
     }
 
+    smoke(p) {
+      const e = { type: 'smoke', p: p.clone(), acc: 0 };
+      this.emitters.push(e);
+      return e;
+    }
+
     removeEmitter(e) {
       const i = this.emitters.indexOf(e);
       if (i >= 0) this.emitters.splice(i, 1);
@@ -189,6 +195,33 @@
       } else if (type === 'splash') {
         for (let i = 0; i < 10 * q; i++) this.norm.spawn({ x: p.x + rnd(-0.3, 0.3), y: p.y, z: p.z + rnd(-0.3, 0.3),
           vx: rnd(-1, 1), vy: rnd(1, 2.5), vz: rnd(-1, 1), grav: -10, life: 0.4, size: 0.12, alpha: 0.6, c1: C(0xc0d8f0) });
+      } else if (type === 'poison') {
+        for (let i = 0; i < 22 * q; i++) this.add.spawn({ x: p.x + rnd(-0.5, 0.5), y: p.y + rnd(0, 1), z: p.z + rnd(-0.5, 0.5),
+          vx: 0, vy: rnd(0.4, 1.4), vz: 0, life: rnd(0.6, 1.1), size: 0.3, size2: 0.08, c1: C(0xc0ff60), c2: C(0x306010), wobble: 1.5, seed: Math.random() * 6 });
+      } else if (type === 'frost') {
+        for (let i = 0; i < 40 * q; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = rnd(1, 4);
+          this.add.spawn({ x: p.x, y: p.y + rnd(0.2, 1.2), z: p.z, vx: Math.cos(a) * sp, vy: rnd(-0.5, 1.5), vz: Math.sin(a) * sp,
+            drag: 2.5, life: rnd(0.5, 1.0), size: 0.35, size2: 0.05, c1: C(0xf0fbff), c2: C(0x4aa0ff) });
+        }
+      } else if (type === 'leaves') {
+        for (let i = 0; i < 26 * q; i++) this.norm.spawn({ x: p.x + rnd(-0.8, 0.8), y: p.y + rnd(0, 0.4), z: p.z + rnd(-0.8, 0.8),
+          vx: rnd(-1, 1), vy: rnd(1, 3), vz: rnd(-1, 1), grav: -5, drag: 1, life: rnd(0.7, 1.2), size: 0.25, alpha: 0.9,
+          c1: C(Math.random() < 0.5 ? 0x5a9a3a : 0x3a6a2a), wobble: 2, seed: Math.random() * 6 });
+      } else if (type === 'smoke') {
+        for (let i = 0; i < 30 * q; i++) this.norm.spawn({ x: p.x + rnd(-1.6, 1.6), y: p.y + rnd(0, 1), z: p.z + rnd(-1.6, 1.6),
+          vx: rnd(-0.6, 0.6), vy: rnd(0.2, 0.8), vz: rnd(-0.6, 0.6), drag: 1, life: rnd(1.5, 2.5),
+          size: 1.5, size2: 4, alpha: 0.4, c1: C(0x8a8a88), c2: C(0x4a4a48) });
+      } else if (type === 'stun') {
+        for (let i = 0; i < 14 * q; i++) {
+          const a = i / 14 * Math.PI * 2;
+          this.add.spawn({ x: p.x + Math.cos(a) * 0.5, y: p.y, z: p.z + Math.sin(a) * 0.5, vx: -Math.sin(a), vy: 0.2, vz: Math.cos(a),
+            life: 0.8, size: 0.2, size2: 0.05, c1: C(0xfff6a0), c2: C(0xffb020) });
+        }
+      } else if (type === 'breath') {
+        for (let i = 0; i < 60 * q; i++) this.add.spawn({ x: p.x + rnd(-1.5, 1.5), y: p.y + rnd(0.2, 1.4), z: p.z + rnd(-1.5, 1.5),
+          vx: rnd(-1, 1), vy: rnd(1, 3), vz: rnd(-1, 1), drag: 1.5, life: rnd(0.5, 1.0), size: rnd(0.8, 1.4), size2: 0.2, c1: C(0xffe080), c2: C(0xff2000) });
       } else if (type === 'evac') {
         for (let i = 0; i < 50 * q; i++) this.add.spawn({ x: p.x + rnd(-0.5, 0.5), y: p.y + rnd(0, 2), z: p.z + rnd(-0.5, 0.5),
           vx: 0, vy: rnd(2, 6), vz: 0, life: rnd(0.6, 1.2), size: 0.3, size2: 0.05, c1: C(0xd0fff0), c2: C(0x30c0a0) });
@@ -198,7 +231,8 @@
     // Schweif hinter Geschossen
     trail(type, p) {
       if (type === 'arrow') return;
-      const col = { bolt: [0xb0f0ff, 0x2060ff], light: [0xfff6c0, 0xffa020], dark: [0xd0a0ff, 0x400070], fireball: [0xffe080, 0xff2000] }[type];
+      const col = { bolt: [0xb0f0ff, 0x2060ff], light: [0xfff6c0, 0xffa020], dark: [0xd0a0ff, 0x400070], fireball: [0xffe080, 0xff2000],
+        frost: [0xf0fbff, 0x4aa0ff], thorn: [0xc0ff80, 0x2a6a1a], shot: [0xffd090, 0x6a5a4a], bomb: [0xffb060, 0x6a3010] }[type];
       if (!col) return;
       const big = type === 'fireball';
       for (let i = 0; i < (big ? 4 : 2); i++) this.add.spawn({ x: p.x + rnd(-0.08, 0.08), y: p.y + rnd(-0.08, 0.08), z: p.z + rnd(-0.08, 0.08),
@@ -232,6 +266,12 @@
               vx: rnd(-0.2, 0.4), vy: rnd(0.8, 1.4), vz: rnd(-0.2, 0.2), life: rnd(2.5, 4),
               size: 0.8 * s, size2: 3 * s, alpha: 0.3, c1: C(0x2a2422), c2: C(0x151212), drag: 0.2 });
           }
+        } else if (e.type === 'smoke') {
+          while (e.acc > 0.12 / q) {
+            e.acc -= 0.12 / q;
+            this.norm.spawn({ x: e.p.x + rnd(-0.9, 0.9), y: e.p.y + rnd(0, 0.6), z: e.p.z + rnd(-0.9, 0.9),
+              vx: rnd(-0.2, 0.2), vy: rnd(0.2, 0.5), vz: rnd(-0.2, 0.2), life: rnd(2, 3), size: 1.4, size2: 3, alpha: 0.32, c1: C(0x9a9a98), c2: C(0x5a5a58) });
+          }
         } else if (e.type === 'beacon') {
           while (e.acc > 0.05 / q) {
             e.acc -= 0.05 / q;
@@ -243,7 +283,7 @@
       for (const a of this.ambients) {
         a.acc += dt;
         const b = a.bounds;
-        const rate = { fireflies: 0.12, leaves: 0.08, embers: 0.06, mist: 0.15, rain: 0.0018 }[a.type] / q;
+        const rate = { fireflies: 0.12, leaves: 0.08, embers: 0.06, mist: 0.15, rain: 0.0018, snow: 0.01 }[a.type] / q;
         while (a.acc > rate) {
           a.acc -= rate;
           const x = rnd(b.x0, b.x1);
@@ -256,6 +296,8 @@
             life: rnd(3, 5), size: 0.1, c1: C(0xffb050), c2: C(0xff3010), wobble: 1.5, seed: Math.random() * 6 });
           else if (a.type === 'rain') this.norm.spawn({ x, y: rnd(8, 14), z, vx: 1.5, vy: -22, vz: 0.5,
             life: 0.6, size: 0.13, size2: 0.13, alpha: 0.6, c1: C(0xc8d8ec) });
+          else if (a.type === 'snow') this.norm.spawn({ x, y: rnd(6, 12), z, vx: rnd(0.2, 0.8), vy: -rnd(1, 2), vz: rnd(-0.2, 0.2),
+            life: 7, size: 0.14, alpha: 0.85, c1: C(0xf0f4ff), wobble: 1.5, seed: Math.random() * 6 });
           else if (a.type === 'mist') this.norm.spawn({ x, y: rnd(0.2, 0.8), z, vx: rnd(0.1, 0.4), vy: 0, vz: rnd(-0.1, 0.1),
             life: rnd(6, 10), size: 3, size2: 5, alpha: 0.12, c1: C(0x8070b0), c2: C(0x403060) });
         }

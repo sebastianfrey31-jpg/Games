@@ -68,6 +68,25 @@
       chance += attacker.rally;
       res.parts.push({ label: 'Kriegsschrei', value: attacker.rally });
     }
+    const ha = map.heightAt ? map.heightAt(attacker.x, attacker.z) : 0;
+    const ht = map.heightAt ? map.heightAt(target.x, target.z) : 0;
+    if (ha > ht && !atk.melee) {
+      chance += 10;
+      res.parts.push({ label: 'Anhöhe', value: 10 });
+    }
+    const sa = RW.statusAim(attacker);
+    if (sa) {
+      chance += sa;
+      res.parts.push({ label: sa > 0 ? 'Segen' : 'Geschwächt', value: sa });
+    }
+    if (target.defense) {
+      chance -= target.defense;
+      res.parts.push({ label: target.side === 'enemy' ? 'Ausweichen' : 'Rüstung', value: -target.defense });
+    }
+    if (map.isSmoke && map.isSmoke(target.x, target.z)) {
+      chance -= 20;
+      res.parts.push({ label: 'Rauch', value: -20 });
+    }
     if (opts && opts.bonus) {
       chance += opts.bonus;
       res.parts.push({ label: opts.bonusLabel || 'Bonus', value: opts.bonus });
@@ -111,9 +130,18 @@
       res.flanked = true;
     }
     res.crit = Math.min(100, res.crit);
-    if (opts && opts.dmgBonus) res.dmg = [atk.dmg[0] + opts.dmgBonus, atk.dmg[1] + opts.dmgBonus];
+    let plus = (attacker.dmgBonus || 0) + ((opts && opts.dmgBonus) || 0) + (res.flanked ? attacker.flankDmg || 0 : 0);
+    if (plus) res.dmg = [atk.dmg[0] + plus, atk.dmg[1] + plus];
     res.ok = true;
     return res;
+  };
+
+  // Zielbonus/-malus durch Statuseffekte
+  RW.statusAim = function (u) {
+    if (!u.status) return 0;
+    let a = 0;
+    Object.keys(u.status).forEach((k) => { if (u.status[k] > 0 && RW.STATUS[k].aim) a += RW.STATUS[k].aim; });
+    return a;
   };
 
   RW.rollAttack = function (info) {
@@ -155,8 +183,18 @@
       g.add(tip);
       return g;
     }
-    const color = { bolt: 0x7fe8ff, light: 0xffe08a, dark: 0xb070ff, fireball: 0xff7a20 }[kind] || 0xffffff;
-    const size = kind === 'fireball' ? 0.4 : 0.17;
+    if (kind === 'bomb' || kind === 'shot') {
+      g.add(new THREE.Mesh(new THREE.SphereGeometry(kind === 'bomb' ? 0.22 : 0.12, 10, 8), new THREE.MeshStandardMaterial({ color: 0x2a2624, metalness: 0.6, roughness: 0.4 })));
+      return g;
+    }
+    if (kind === 'thorn') {
+      const m = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.6, 5), new THREE.MeshStandardMaterial({ color: 0x4a7a2a }));
+      m.rotation.x = Math.PI / 2;
+      g.add(m);
+      return g;
+    }
+    const color = { bolt: 0x7fe8ff, light: 0xffe08a, dark: 0xb070ff, fireball: 0xff7a20, frost: 0xa8dcff, fire: 0xff6a10 }[kind] || 0xffffff;
+    const size = kind === 'fireball' || kind === 'fire' ? 0.4 : 0.17;
     g.add(new THREE.Mesh(new THREE.SphereGeometry(size, 12, 10), new THREE.MeshBasicMaterial({ color, toneMapped: false })));
     g.add(new THREE.Mesh(new THREE.SphereGeometry(size * 1.8, 12, 10),
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.25, depthWrite: false, toneMapped: false })));

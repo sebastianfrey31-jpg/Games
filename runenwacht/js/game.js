@@ -6,7 +6,6 @@
   const COL_BAD = 0xff5a48;
   const $ = (id) => document.getElementById(id);
   const A = () => RW.Audio;
-  const TARGET_MODES = ['attack', 'aimed', 'charge', 'chain', 'heal', 'ward'];
 
   function basic(color, opacity, extra) {
     return new THREE.MeshBasicMaterial(Object.assign({ color, transparent: true, opacity, depthWrite: false, toneMapped: false }, extra || {}));
@@ -30,10 +29,10 @@
   }
 
   RW.Game = class {
-    constructor(app, missionIndex) {
+    // mission: Missionsobjekt, squad: Helden-Datensätze aus der Kampagne
+    constructor(app, mission, squad) {
       this.app = app;
-      this.missionIndex = missionIndex;
-      this.mission = RW.MISSIONS[missionIndex];
+      this.mission = mission;
       this.settings = app.settings;
       this.diff = RW.DIFFICULTY[app.settings.difficulty];
       this.camera = app.camera;
@@ -44,17 +43,27 @@
       this.map.activateFow(true);
       this.rig = new RW.CameraRig(this.camera, this.map);
 
-      this.heroes = app.roster.map((r, i) => {
+      this.heroes = squad.map((r, i) => {
         const s = this.map.spawns[i];
-        return new RW.Unit({ name: r.name, cls: r.cls, rank: r.rank }, this.map, this.scene, s.x, s.z, 'hero');
+        const u = new RW.Unit({ id: r.id, name: r.name, cls: r.cls, rank: r.rank, stats: RW.heroStats(r) }, this.map, this.scene, s.x, s.z, 'hero');
+        u.perkKeys = (r.perks || []).filter(Boolean);
+        return u;
       });
+      this.npcs = (this.mission.npcs || []).map((n) => {
+        const u = new RW.Unit({ cls: n.cls }, this.map, this.scene, n.x, n.z, 'npc');
+        u.ap = 0;
+        if (n.cls === 'villager') u.mesh.rotation.y = Math.random() * 6;
+        return u;
+      });
+      if (this.mission.artifact) this.map.addArtifact(this.mission.artifact.x, this.mission.artifact.z);
+      this.concealed = !!this.mission.stealth;
       this.heroKills = {};
       this.marks = new Map();
       this.enemies = [];
       this.mission.pods.forEach((pod, pi) => pod.forEach((e) => this.spawnEnemy(e.cls, e.x, e.z, pi, false)));
       this.corpses = [];
       this.projectiles = [];
-      this.stats = { kills: 0, lost: 0, turns: 0, evacuated: 0 };
+      this.stats = { kills: 0, lost: 0, turns: 0, evacuated: 0, rescued: 0 };
       this.waves = 0;
 
       this.turn = 0;
@@ -82,24 +91,28 @@
 
     // ---------- Einheiten ----------
     spawnEnemy(cls, x, z, pod, active) {
-      const e = new RW.Unit({ cls, pod }, this.map, this.scene, x, z, 'enemy', this.diff);
+      const th = this.mission.threat || 1;
+      const e = new RW.Unit({ cls, pod, hpBonus: th >= 4 ? 1 : 0, aimBonus: th >= 5 ? 5 : 0 }, this.map, this.scene, x, z, 'enemy', this.diff);
       e.active = !!active;
       if (this.settings.fastEnemy) e.speedMul = 1.8;
       e.setVisible(false);
-      if (cls === 'necromancer') e.cooldowns.raise = 1;
+      if (e.info.raise) e.cooldowns.raise = 1;
+      if (e.info.breath || e.info.frost) e.cooldowns.special = 1;
       this.enemies.push(e);
       return e;
     }
 
     livingHeroes() { return this.heroes.filter((h) => h.alive); }
+    livingSquad() { return this.heroes.filter((h) => h.alive && !h.summoned); }
+    // Wen Gegner angreifen dürfen: Helden (nicht verborgen) und der Wagen
+    enemyTargets() { return this.heroes.filter((h) => h.alive && !h.hidden).concat(this.npcs.filter((n) => n.alive && n.cls === 'wagon')); }
 
     wait(ms) { return RW.wait(this.phase === 'enemy' && this.settings.fastEnemy ? ms * 0.45 : ms); }
 
-    isTargetMode() { return TARGET_MODES.includes(this.mode); }
 
     // Tipps nur in der ersten Mission und nur einmal
     tip(key, text) {
-      if (this.missionIndex !== 0 || this.app.tips.has(key)) return;
+      if (this.mission.id !== 'dorf' || this.app.tips.has(key)) return;
       this.app.tips.add(key);
       const box = $('tipbox');
       box.querySelector('.tip-text').textContent = text;
@@ -108,6 +121,7 @@
 
     // Schaden mit Schild verrechnen
     dealDamage(u, dmg) {
+      if (dmg > 0 && u.dmgReduce) dmg = Math.max(1, dmg - u.dmgReduce);
       const absorbed = Math.min(u.shield || 0, dmg);
       u.shield -= absorbed;
       u.hp = Math.max(0, u.hp - (dmg - absorbed));
@@ -117,7 +131,8 @@
 
     unitAt(x, z) {
       return this.heroes.find((u) => u.alive && u.x === x && u.z === z) ||
-        this.enemies.find((u) => u.alive && u.x === x && u.z === z) || null;
+        this.enemies.find((u) => u.alive && u.x === x && u.z === z) ||
+        this.npcs.find((u) => u.alive && u.x === x && u.z === z) || null;
     }
 
     isVisible(x, z) { return this.vis[z * this.map.w + x] > 0.5; }
@@ -127,7 +142,7 @@
       const map = this.map;
       const vis = this.vis;
       vis.fill(0);
-      const heroes = this.livingHeroes();
+      const heroes = this.livingHeroes().concat(this.npcs.filter((n) => n.alive && n.cls === 'wagon'));
       const R = RW.SIGHT;
       heroes.forEach((h) => {
         for (let z = Math.max(0, h.z - R); z <= Math.min(map.h - 1, h.z + R); z++) {
@@ -145,8 +160,9 @@
         if (!e.alive) return;
         const seen = this.isVisible(e.x, e.z);
         e.setVisible(seen);
-        if (seen && !e.active) newlySeen.push(e);
+        if (seen && !e.active && !this.concealed) newlySeen.push(e);
       });
+      this.showDetection();
       return newlySeen;
     }
 
@@ -159,18 +175,16 @@
       A().play('spotted');
       this.tip('cover', 'Feinde entdeckt! Stelle deine Helden hinter Deckung – die Schilde am Zielfeld zeigen, wie gut sie geschützt sind. Rote Augen über Gegnern warnen: dort wärst du ungedeckt.');
       const boss = units.find((u) => u.info.boss);
-      const bossSub = boss && boss.cls === 'necromancer' ? 'Tötet ihn, dann zerfallen seine Diener' : 'Orks in seiner Nähe kämpfen besser';
-      this.banner(boss ? boss.name + '!' : 'Feind gesichtet!', boss ? bossSub : units.length + ' Gegner werden aktiv', 'enemy');
+      const subs = { necromancer: 'Tötet ihn, dann zerfallen seine Diener', warchief: 'Orks in seiner Nähe kämpfen besser',
+        dragon: 'Sein Feueratem trifft einen ganzen Bereich', lich: 'Fällt er, zerfallen alle Untoten' };
+      this.banner(boss ? boss.name + '!' : 'Feind gesichtet!', boss ? subs[boss.cls] || '' : units.length + ' Gegner werden aktiv', 'enemy');
       const c = units.reduce((a, u) => a.add(u.pos), new THREE.Vector3()).multiplyScalar(1 / units.length);
       this.rig.focus(c);
       await this.wait(700);
       for (const e of units) {
-        const path = RW.AI.scamper(this, e);
-        if (path && path.length) {
-          e.setVisible(true);
-          await e.moveAlong(path);
-          e.setVisible(this.isVisible(e.x, e.z));
-        }
+        if (!e.alive || this.over) continue;
+        const path = e.mobility > 0 ? RW.AI.scamper(this, e) : null;
+        if (path && path.length) await this.moveUnit(e, path);
       }
       await this.wait(300);
       this.updateObjective();
@@ -181,6 +195,7 @@
       this.turn++;
       this.stats.turns = this.turn;
       this.phase = 'player';
+      if (!first) this.map.tickHazards();
       this.livingHeroes().forEach((h) => {
         h.ap = 2;
         h.hunkered = false;
@@ -188,6 +203,7 @@
         h.overwatch = false;
         h.shield = 0;
         Object.keys(h.cooldowns).forEach((k) => { if (h.cooldowns[k] > 0) h.cooldowns[k]--; });
+        if (h.has('stun')) { h.ap = 0; this.floatText(h.headPos, 'Betäubt', 'info'); }
       });
       if (this.mission.objective === 'survive' && this.turn > this.mission.survive) {
         this.updateObjective();
@@ -196,12 +212,13 @@
         return;
       }
       if (first) {
-        this.banner(this.mission.name, this.mission.objectiveText, 'player');
+        this.banner(this.mission.name, this.concealed ? 'Verborgen – ' + this.mission.objectiveText : this.mission.objectiveText, 'player');
         setTimeout(() => this.tip('move', 'Willkommen, Kommandant! Wähle einen Helden und klicke ein Feld: blau umrandet kostet 1 Aktion, gelb 2. Mit Q/E drehst du die Kamera.'), 1800);
-      } else if (this.turn === 2) {
+        if (this.concealed) setTimeout(() => this.flashHint('Ihr seid verborgen: Gegner bemerken euch erst, wenn ihr rote Felder betretet oder angreift.'), 2400);
+      } else if (this.turn === 2 && this.mission.id === 'dorf' && !this.app.tips.has('overwatch')) {
         this.tip('overwatch', 'Tipp: „Wache“ (Auge) lässt einen Helden im feindlichen Zug auf heranstürmende Gegner schießen. Abducken verdoppelt die Deckung.');
-      }
-      else { this.banner('Euer Zug', 'Runde ' + this.turn, 'player'); A().play('turnPlayer'); }
+      } else { this.banner('Euer Zug', 'Runde ' + this.turn, 'player'); A().play('turnPlayer'); }
+      this.computeVisibility();
       this.updateObjective();
       this.selectNext(true);
     }
@@ -212,50 +229,310 @@
       this.cancelMode(true);
       this.select(null);
       this.phase = 'enemy';
+      this.clearGroup(this.detectGroup);
       this.runEnemyTurn();
     }
 
     async runEnemyTurn() {
       this.busy = true;
       this.updateHud();
+      await this.endTick(this.livingHeroes().concat(this.npcs.filter((n) => n.alive)));
+      if (this.over) return;
+      await this.moveWagon();
+      if (this.over) return;
       this.banner('Feindlicher Zug', 'Runde ' + this.turn, 'enemy');
       A().play('turnEnemy');
       await this.wait(900);
-
+      this.enemies.forEach((e) => { e.fresh = false; });
       await this.reinforce();
-
-      const order = this.enemies.filter((e) => e.alive && e.active);
+      await this.patrol();
+      if (this.over) return;
+      const order = this.enemies.filter((e) => e.alive && e.active && !e.fresh);
       for (const e of order) {
         if (this.over || !e.alive) continue;
-        if (!this.livingHeroes().length) break;
-        e.ap = 2;
-        const chief = this.enemies.find((c) => c.alive && c.cls === 'warchief');
-        e.rally = chief && chief !== e && RW.distance(chief, e) <= 5 ? 10 : 0;
-        const shown = this.isVisible(e.x, e.z);
-        if (shown) { this.rig.focus(e.pos); await this.wait(350); }
-
-        if (e.cls === 'necromancer') await this.necromancerRaise(e);
-        if (!e.alive || this.over) continue;
-
-        const plan = RW.AI.decide(this, e);
-        if (plan.path && plan.path.length) await this.moveUnit(e, plan.path);
-        if (!e.alive || this.over) continue;
-        if (plan.target && plan.target.alive) {
-          const hc = RW.hitChance(this.map, e, plan.target);
-          if (hc.ok) {
-            if (!this.isVisible(e.x, e.z)) e.setVisible(true);
-            this.rig.focus(e.pos.clone().lerp(plan.target.pos, 0.5));
-            await this.wait(300);
-            await this.performAttack(e, plan.target, hc);
-            if (e.alive) e.setVisible(this.isVisible(e.x, e.z));
-          }
-        }
-        await this.wait(200);
+        if (!this.livingSquad().length) break;
+        await this.enemyAct(e);
+        if (this.over) return;
+        if (e.alive) await this.endTick([e]);
+        await this.wait(150);
       }
       if (this.over) return;
       this.busy = false;
       this.startPlayerTurn(false);
     }
+
+    async enemyAct(e) {
+      e.ap = 2;
+      const chief = this.enemies.find((c) => c.alive && c.info.rally);
+      e.rally = chief && chief !== e && RW.distance(chief, e) <= 5 ? 10 : 0;
+      const shown = this.isVisible(e.x, e.z);
+      if (shown) { this.rig.focus(e.pos); await this.wait(300); }
+      if (e.info.regen && e.hp < e.maxHp) {
+        const amt = Math.min(e.info.regen, e.maxHp - e.hp);
+        e.hp += amt;
+        if (shown) { this.floatText(e.headPos, '+' + amt + ' LP', 'heal'); this.fx.burst('heal', e.pos); }
+      }
+      if (e.has('stun')) {
+        if (shown) { this.floatText(e.headPos, 'Betäubt', 'info'); await this.wait(400); }
+        return;
+      }
+      if (e.info.raise) await this.raiseDead(e);
+      if (!e.alive || this.over) return;
+      if (await this.enemySpecial(e)) return;
+      if (!e.alive || this.over) return;
+      const plan = RW.AI.decide(this, e);
+      if (plan.path && plan.path.length) await this.moveUnit(e, plan.path);
+      if (!e.alive || this.over) return;
+      if (plan.target && plan.target.alive) {
+        const hc = RW.hitChance(this.map, e, plan.target);
+        if (hc.ok) {
+          if (!this.isVisible(e.x, e.z)) e.setVisible(true);
+          this.rig.focus(e.pos.clone().lerp(plan.target.pos, 0.5));
+          await this.wait(300);
+          await this.performAttack(e, plan.target, hc);
+          if (e.alive) e.setVisible(this.isVisible(e.x, e.z));
+        }
+      }
+    }
+
+    // Besondere Fähigkeiten der Gegner. true = Zug verbraucht
+    async enemySpecial(e) {
+      const info = e.info;
+      const targets = this.enemyTargets();
+      if (info.darkShield) {
+        if (e.cooldowns.shield > 0) e.cooldowns.shield--;
+        else {
+          const ds = info.darkShield;
+          const ally = this.enemies.filter((o) => o.alive && o.active && o !== e && !o.shield && RW.distance(o, e) <= ds.range)
+            .sort((a, b) => (b.info.boss ? 1 : 0) - (a.info.boss ? 1 : 0) || a.hp - b.hp)[0];
+          if (ally) {
+            ally.shield = ds.amount;
+            e.cooldowns.shield = ds.cd;
+            if (this.isVisible(ally.x, ally.z)) {
+              A().play('ward');
+              this.fx.burst('dark', ally.chestPos, 30);
+              this.floatText(ally.headPos, 'Blutschild', 'enemy');
+              await this.wait(500);
+            }
+          }
+        }
+      }
+      if (info.web) {
+        if (e.cooldowns.web > 0) e.cooldowns.web--;
+        else if (!this.adjacentTargets(e).length) {
+          const t = targets.filter((h) => h.side === 'hero' && !h.has('root') && RW.distance(h, e) <= info.web.range && RW.lineOfSight(this.map, e, h))
+            .sort((a, b) => RW.distance(a, e) - RW.distance(b, e))[0];
+          if (t) {
+            e.cooldowns.web = info.web.cd;
+            e.setVisible(true);
+            e.faceTo(t.x, t.z);
+            this.rig.focus(e.pos.clone().lerp(t.pos, 0.5));
+            await this.wait(300);
+            A().play('bite');
+            await this.shoot(e.chestPos, t.chestPos, 'light', 0.3);
+            this.floatText(t.headPos, 'Spinnennetz', 'enemy');
+            this.addStatus(t, { root: 2 });
+            await this.wait(500);
+            e.setVisible(this.isVisible(e.x, e.z));
+            return true;
+          }
+        }
+      }
+      const sp = info.breath || info.frost;
+      if (sp) {
+        if (e.cooldowns.special > 0) e.cooldowns.special--;
+        else {
+          let best = null;
+          let bestN = 0;
+          targets.forEach((h) => {
+            if (RW.distance(h, e) > sp.range || !RW.lineOfSight(this.map, e, h)) return;
+            const n = RW.aoeTiles(this.map, h.x, h.z, sp.radius).map((t) => this.unitAt(t.x, t.z)).filter((u) => u && u.side !== 'enemy').length;
+            if (n > bestN) { bestN = n; best = h; }
+          });
+          if (best && (bestN >= 2 || Math.random() < 0.6)) {
+            e.cooldowns.special = sp.cd;
+            e.setVisible(true);
+            e.faceTo(best.x, best.z);
+            this.rig.focus(e.pos.clone().lerp(best.pos, 0.5));
+            this.floatText(e.headPos, info.breath ? 'Feueratem!' : 'Seelenfrost!', 'enemy');
+            await this.wait(500);
+            const ab = info.breath
+              ? { dmg: [sp.dmg, sp.dmg], radius: sp.radius, fire: 2, status: { burn: 2 }, breath: true }
+              : { dmg: [sp.dmg, sp.dmg], radius: sp.radius, status: { stun: 1 }, projectile: 'frost' };
+            e.recoil();
+            await this.shoot(e.headPos, best.chestPos, info.breath ? 'fire' : 'frost', 1);
+            await this.resolveArea({ x: best.x, z: best.z }, ab, e);
+            if (e.alive) e.setVisible(this.isVisible(e.x, e.z));
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    adjacentTargets(e) {
+      return this.enemyTargets().filter((h) => Math.max(Math.abs(h.x - e.x), Math.abs(h.z - e.z)) === 1);
+    }
+
+    // Statuseffekte am Ende des eigenen Zuges: Schaden, Heilung, Dauer runterzählen
+    async endTick(units) {
+      const deaths = [];
+      let any = false;
+      for (const u of units) {
+        if (!u.alive) continue;
+        if (this.map.isFire(u.x, u.z) && !u.fly) u.status.burn = Math.max(u.status.burn || 0, 2);
+        let dmg = 0;
+        let heal = 0;
+        let kind = '';
+        Object.keys(u.status).forEach((k) => {
+          if (!(u.status[k] > 0)) { delete u.status[k]; return; }
+          const S = RW.STATUS[k];
+          if (S.dot) { dmg += S.dot; kind = k; }
+          if (S.heal) heal += S.heal;
+          u.status[k]--;
+          if (u.status[k] <= 0) delete u.status[k];
+        });
+        if (u.tauntBy && !u.has('taunt')) u.tauntBy = null;
+        const show = u.side !== 'enemy' || this.isVisible(u.x, u.z);
+        if (heal && u.hp < u.maxHp) {
+          const amt = Math.min(heal, u.maxHp - u.hp);
+          u.hp += amt;
+          if (show) { this.floatText(u.headPos, '+' + amt + ' LP', 'heal'); this.fx.burst('heal', u.pos); }
+          any = any || show;
+        }
+        if (dmg) {
+          u.hp = Math.max(0, u.hp - dmg);
+          if (show) {
+            this.floatText(u.headPos, (kind === 'burn' ? 'Brennt ' : 'Gift ') + '−' + dmg, 'hit');
+            u.hitReact();
+            this.fx.burst(kind === 'burn' ? 'sparks' : 'poison', u.chestPos);
+          }
+          any = any || show;
+          if (u.hp <= 0) deaths.push(u);
+        }
+      }
+      if (any) await this.wait(550);
+      for (const u of deaths) await this.kill(u, null);
+    }
+
+    // Wagen fährt 3 Felder Richtung Runenkreis
+    async moveWagon() {
+      const w = this.npcs.find((n) => n.alive && n.cls === 'wagon');
+      if (!w || this.mission.objective !== 'escort') return;
+      const reach = RW.findReachable(this.map, w, 80, (x, z) => { const u = this.unitAt(x, z); return u && u !== w; });
+      let best = null;
+      let bc = Infinity;
+      this.map.exits.forEach((ex) => { const c = RW.costTo(reach, ex.x, ex.z); if (c < bc) { bc = c; best = ex; } });
+      if (!best) { this.floatText(w.headPos, 'Weg versperrt!', 'info'); await this.wait(500); return; }
+      const part = RW.buildPath(reach, best.x, best.z).slice(0, 3);
+      if (!part.length) return;
+      this.rig.focus(w.pos);
+      await this.wait(300);
+      A().play('step');
+      await w.moveAlong(part);
+      this.computeVisibility();
+      if (this.map.isExit(w.x, w.z)) {
+        this.wagonArrived = true;
+        this.floatText(w.headPos, 'Am Ziel!', 'heal');
+        this.checkEnd();
+        return;
+      }
+      const seen = this.computeVisibility().concat(this.detect());
+      if (seen.length) await this.activatePods([...new Set(seen)]);
+    }
+
+    // Unentdeckte Gruppen laufen Streife
+    async patrol() {
+      const pods = new Map();
+      this.enemies.forEach((e) => {
+        if (!e.alive || e.active) return;
+        if (!pods.has(e.pod)) pods.set(e.pod, []);
+        pods.get(e.pod).push(e);
+      });
+      for (const units of pods.values()) {
+        if (this.over || units.some((u) => u.active)) continue;
+        if (Math.random() < 0.45) continue;
+        const lead = units[0];
+        if (units.some((u) => u.info.boss) && Math.random() < 0.75) continue;
+        const reach = RW.findReachable(this.map, lead, 4, (x, z) => !!this.unitAt(x, z), { fly: lead.fly });
+        const opts = [];
+        reach.dist.forEach((d, k) => { if (d >= 2) opts.push(k); });
+        if (!opts.length) continue;
+        const k = opts[Math.floor(Math.random() * opts.length)];
+        const dx = (k % this.map.w) - lead.x;
+        const dz = Math.floor(k / this.map.w) - lead.z;
+        for (const u of units) {
+          if (!u.alive || u.active || this.over) continue;
+          const tx = u.x + dx;
+          const tz = u.z + dz;
+          const r = RW.findReachable(this.map, u, 5, (x, z) => { const o = this.unitAt(x, z); return o && o !== u; }, { fly: u.fly });
+          let best = null;
+          let bd = Infinity;
+          r.dist.forEach((d, kk) => {
+            const x = kk % this.map.w;
+            const z = Math.floor(kk / this.map.w);
+            const dd = Math.hypot(x - tx, z - tz);
+            if (dd < bd) { bd = dd; best = { x, z }; }
+          });
+          if (!best || (best.x === u.x && best.z === u.z)) continue;
+          const path = RW.buildPath(r, best.x, best.z);
+          if (path.length) await this.moveUnit(u, path);
+        }
+        if (this.over) return;
+        const seen = this.computeVisibility().concat(this.detect());
+        if (seen.length) await this.activatePods([...new Set(seen)]);
+      }
+    }
+
+    // ---------- Tarnung ----------
+    detect() {
+      const heroes = this.heroes.filter((h) => h.alive && !h.hidden).concat(this.npcs.filter((n) => n.alive && n.cls === 'wagon'));
+      const out = [];
+      let spotted = false;
+      this.enemies.forEach((e) => {
+        if (!e.alive) return;
+        const r = e.active ? RW.SIGHT : RW.DETECT;
+        if (!heroes.some((h) => RW.distance(h, e) <= r + 0.01 && RW.lineOfSight(this.map, e, h))) return;
+        spotted = true;
+        if (!e.active) out.push(e);
+      });
+      if (spotted && this.concealed) this.breakConcealment(null, true);
+      return out;
+    }
+
+    breakConcealment(by, detected) {
+      if (by && by.hidden) by.setHidden(false);
+      if (!this.concealed) return;
+      this.concealed = false;
+      this.clearGroup(this.detectGroup);
+      A().play('spotted');
+      this.banner(detected ? 'Entdeckt!' : 'Hinterhalt!', detected ? 'Eure Tarnung ist aufgeflogen' : 'Die Tarnung ist gebrochen – Wachen schießen frei', 'enemy');
+      this.updateHud();
+    }
+
+    // Rote Felder: dort würden unaufmerksame Gegner euch bemerken
+    showDetection() {
+      if (!this.detectGroup) return;
+      this.clearGroup(this.detectGroup);
+      if (!this.concealed || this.phase !== 'player') return;
+      const done = new Set();
+      this.enemies.forEach((e) => {
+        if (!e.alive || e.active || !this.isVisible(e.x, e.z)) return;
+        const r = RW.DETECT;
+        for (let z = e.z - r; z <= e.z + r; z++) for (let x = e.x - r; x <= e.x + r; x++) {
+          const k = z * this.map.w + x;
+          if (done.has(k) || !this.map.walkable(x, z) || Math.hypot(x - e.x, z - e.z) > r + 0.01) continue;
+          if (!RW.lineOfSight(this.map, e, { x, z })) continue;
+          done.add(k);
+          const m = new THREE.Mesh(this.tilePlane, this.matDetect);
+          m.position.copy(this.map.toWorld(x, z, 0.04));
+          this.detectGroup.add(m);
+        }
+      });
+      this.detectTiles = done;
+    }
+
+    inDetection(x, z) { return this.concealed && this.detectTiles && this.detectTiles.has(z * this.map.w + x); }
 
     async reinforce() {
       const rf = this.mission.reinforcements;
@@ -281,7 +558,7 @@
       this.updateObjective();
     }
 
-    async necromancerRaise(n) {
+    async raiseDead(n) {
       if (n.cooldowns.raise > 0) { n.cooldowns.raise--; return; }
       const spots = [];
       const add = (x, z) => { if (this.map.walkable(x, z) && !this.unitAt(x, z) && !spots.some((s) => s.x === x && s.z === z)) spots.push({ x, z }); };
@@ -298,7 +575,8 @@
       A().play('raise');
       this.fx.burst('dark', n.chestPos, 40);
       for (const s of pick) {
-        const e = this.spawnEnemy('skeleton', s.x, s.z, n.pod, true);
+        const e = this.spawnEnemy(n.cls === 'lich' && Math.random() < 0.4 ? 'ghost' : 'skeleton', s.x, s.z, n.pod, true);
+        e.fresh = true;
         e.rise();
         e.setVisible(this.isVisible(s.x, s.z));
         this.fx.burst('rise', this.map.toWorld(s.x, s.z));
@@ -323,12 +601,13 @@
         if (!isEnemy) {
           if (Math.random() < 0.6) A().play('step');
           this.computeVisibility();
+          if (this.concealed && !unit.hidden && this.detect().length) return Promise.resolve('stop');
           return null;
         }
         const seen = this.isVisible(tile.x, tile.z);
         unit.setVisible(seen);
         if (seen) this.rig.focus(unit.pos);
-        const watcher = this.livingHeroes().find((h) => h.overwatch && RW.hitChance(this.map, h, unit, { overwatch: true }).ok);
+        const watcher = this.livingHeroes().find((h) => h.overwatch && !h.has('stun') && RW.hitChance(this.map, h, unit, { overwatch: true }).ok);
         if (!watcher || !seen) return null;
         watcher.overwatch = false;
         return (async () => {
@@ -343,11 +622,12 @@
     }
 
     // ---------- Angriffe ----------
-    async performAttack(attacker, target, hc) {
+    async performAttack(attacker, target, hc, ab) {
       const res = RW.rollAttack(hc);
       attacker.faceTo(target.x, target.z);
+      if (attacker.side === 'hero') this.breakConcealment(attacker);
       const atk = attacker.attack;
-      const cine = this.settings.actionCam && (attacker.side === 'hero' || this.isVisible(attacker.x, attacker.z));
+      const cine = this.settings.actionCam && !(ab && ab.noCine) && (attacker.side === 'hero' || this.isVisible(attacker.x, attacker.z));
       if (cine) { this.rig.cine(attacker.pos, target.pos); await this.wait(450); }
       A().play(atk.sound);
       if (atk.melee) {
@@ -364,6 +644,15 @@
         await this.shoot(from, to, atk.projectile, 0.4);
       }
       this.applyHit(target, res, atk.projectile || 'melee');
+      if (res.hit && target.hp > 0) {
+        const st = Object.assign({}, atk.status || {}, (ab && ab.status) || {});
+        if (Object.keys(st).length) this.addStatus(target, st);
+        if (ab && ab.execute && target.hp <= ab.execute) {
+          target.hp = 0;
+          this.floatText(target.headPos.add(new THREE.Vector3(0, 0.6, 0)), 'Todesstoß!', 'crit');
+        }
+      }
+      if (target.side === 'enemy' && !target.active && target.hp > 0) this.pendingWake = (this.pendingWake || []).concat([target]);
       if (cine) setTimeout(() => this.rig.endCine(), 650);
       if (target.hp <= 0) await this.kill(target, attacker);
       else await this.wait(cine ? 700 : 450);
@@ -380,7 +669,7 @@
       this.floatText(target.headPos, d.taken === 0 ? 'Schild hält!' : (res.crit ? 'Kritisch! ' : '') + '−' + d.taken + (d.absorbed ? ' (Schild ' + d.absorbed + ')' : ''), d.taken === 0 ? 'info' : res.crit ? 'crit' : 'hit');
       A().play(res.crit ? 'crit' : 'hit');
       target.hitReact();
-      const burst = kind === 'bolt' ? 'magic' : kind === 'dark' ? 'dark' : kind === 'light' ? 'holy' : 'sparks';
+      const burst = { bolt: 'magic', dark: 'dark', light: 'holy', frost: 'frost', thorn: 'leaves' }[kind] || 'sparks';
       this.fx.burst(burst, target.chestPos);
       this.rig.shake(res.crit ? 0.6 : 0.25);
       if (target.hunkered) target.hunkered = false;
@@ -392,7 +681,7 @@
         mesh.position.copy(from);
         mesh.lookAt(to);
         this.scene.add(mesh);
-        const speed = kind === 'fireball' ? 16 : kind === 'arrow' ? 32 : 24;
+        const speed = kind === 'fireball' || kind === 'bomb' ? 16 : kind === 'arrow' || kind === 'shot' ? 32 : 24;
         this.projectiles.push({ mesh, from, to, kind, arc: arc || 0.4, t: 0, dur: Math.max(0.25, from.distanceTo(to) / speed), done: resolve });
       });
     }
@@ -400,22 +689,31 @@
     async kill(unit, by) {
       A().play('death');
       this.fx.burst('dust', unit.pos);
+      if (unit.hidden) unit.setHidden(false);
       const p = unit.die();
+      this.removeLabel(unit);
       if (unit.side === 'enemy') {
         this.stats.kills++;
-        if (by && by.side === 'hero') this.heroKills[by.name] = (this.heroKills[by.name] || 0) + (unit.info.boss ? 3 : 1);
+        const killer = by && by.side === 'hero' ? (by.summoned ? by.owner : by) : null;
+        if (killer && killer.id) this.heroKills[killer.id] = (this.heroKills[killer.id] || 0) + (unit.info.boss ? 3 : 1);
         this.corpses.push({ x: unit.x, z: unit.z });
-        this.removeLabel(unit);
         if (unit.cls === 'warchief') this.banner('Der Häuptling fällt!', 'Die Horde verliert ihren Anführer', 'player');
-        if (unit.cls === 'necromancer') {
-          this.banner('Der Nekromant fällt!', 'Seine Diener zerfallen zu Staub', 'player');
-          const undead = this.enemies.filter((e) => e.alive && e.info.undead);
+        if (unit.cls === 'dragon') this.banner('Vyrnax stürzt!', 'Der Drache ist besiegt', 'player');
+        if (unit.info.raise) {
+          this.banner(unit.cls === 'lich' ? 'Morgath zerfällt!' : 'Der Nekromant fällt!', 'Seine Diener zerfallen zu Staub', 'player');
+          const undead = this.enemies.filter((e) => e.alive && e.info.undead && !e.info.boss);
           undead.forEach((e) => { e.setVisible(true); e.die(); this.removeLabel(e); this.fx.burst('rise', e.pos); });
         }
+      } else if (unit.side === 'npc') {
+        this.banner(unit.cls === 'wagon' ? 'Der Wagen ist zerstört!' : 'Ein Dorfbewohner ist tot', '', 'enemy');
       } else {
-        this.stats.lost++;
-        this.removeLabel(unit);
-        this.banner(unit.name + ' ist gefallen', '', 'enemy');
+        if (!unit.summoned) this.stats.lost++;
+        this.banner(unit.name + (unit.summoned ? ' verschwindet' : ' ist gefallen'), '', 'enemy');
+        if (unit.carry) {
+          unit.carry = false;
+          this.map.addArtifact(unit.x, unit.z);
+          this.floatText(unit.headPos, 'Artefakt fallen gelassen', 'info');
+        }
         this.computeVisibility();
       }
       await p;
@@ -427,427 +725,36 @@
 
     checkEnd() {
       if (this.over) return;
-      const living = this.livingHeroes();
+      const living = this.livingSquad();
       const obj = this.mission.objective;
       let win = false;
+      let lose = living.length === 0;
       if (obj === 'eliminate') win = this.enemies.every((e) => !e.alive);
       if (obj === 'boss') win = !this.enemies.some((e) => e.alive && e.info.boss);
-      if (obj === 'evac') win = living.length === 0 && this.stats.evacuated > 0;
+      if (obj === 'evac') { win = living.length === 0 && this.stats.evacuated > 0; if (win) lose = false; }
       if (obj === 'survive') win = !!this.win && living.length > 0;
-      const lose = living.length === 0 && !win;
+      if (obj === 'rescue') {
+        const vill = this.npcs.filter((n) => n.cls === 'villager');
+        win = this.stats.rescued > 0 && vill.every((n) => n.dead || n.evacuated);
+        if (vill.every((n) => n.dead)) { lose = true; this.loseReason = 'Alle Gefangenen sind tot.'; }
+      }
+      if (obj === 'artifact') win = !!this.artifactSecured;
+      if (obj === 'escort') {
+        win = !!this.wagonArrived;
+        if (this.npcs.some((n) => n.cls === 'wagon' && n.dead)) { lose = true; this.loseReason = 'Der Wagen wurde zerstört.'; }
+      }
+      if (win) lose = false;
       if (win || lose) {
         this.over = true;
         this.busy = true;
         this.select(null);
+        this.clearGroup(this.detectGroup);
         if (win && obj === 'survive') this.banner('Verstärkung trifft ein!', 'Die Brücke ist gehalten', 'player');
-        setTimeout(() => this.app.missionEnded(win, this.stats, this.missionIndex, this), win && obj === 'survive' ? 2200 : 1500);
-      }
-    }
-
-    // ---------- Fähigkeiten der Helden ----------
-    abilityState(hero, key) {
-      const ab = RW.ABILITIES[key];
-      const name = key === 'attack' ? hero.attack.name : ab.name;
-      const icon = key === 'attack' ? hero.attack.icon : ab.icon;
-      const desc = key === 'attack' ? hero.attack.desc : ab.desc;
-      let ok = hero.ap > 0;
-      let why = ok ? '' : 'Keine Aktionen mehr';
-      const cd = hero.cooldowns[key] || 0;
-      if (ok && cd > 0) { ok = false; why = 'Bereit in ' + cd + (cd === 1 ? ' Runde' : ' Runden'); }
-      if (ok && key === 'attack' && !this.attackTargets(hero).length) { ok = false; why = 'Kein Gegner in Reichweite und Sicht'; }
-      if (ok && key === 'heal' && !this.healTargets(hero).length) { ok = false; why = 'Niemand in der Nähe ist verletzt'; }
-      if (ok && key === 'aimed' && !this.attackTargets(hero).length) { ok = false; why = 'Kein Gegner in Reichweite und Sicht'; }
-      if (ok && key === 'charge' && !this.chargeTargets(hero).length) { ok = false; why = 'Kein Gegner in Sturmreichweite'; }
-      if (ok && key === 'chain' && !this.chainTargets(hero).length) { ok = false; why = 'Kein Gegner in Reichweite und Sicht'; }
-      if (ok && key === 'ward' && !this.wardTargets(hero).length) { ok = false; why = 'Alle Verbündeten sind schon geschützt'; }
-      return { key, name, icon, desc, ok, why, cd, cost: ab.cost ? ab.cost + ' Aktion' : 'Beendet den Zug' };
-    }
-
-    attackTargets(hero) {
-      return this.enemies
-        .filter((e) => e.alive && this.isVisible(e.x, e.z))
-        .map((e) => ({ unit: e, info: RW.hitChance(this.map, hero, e) }))
-        .filter((t) => t.info.ok)
-        .sort((a, b) => b.info.chance - a.info.chance);
-    }
-
-    aimedTargets(hero) {
-      const ab = RW.ABILITIES.aimed;
-      return this.enemies
-        .filter((e) => e.alive && this.isVisible(e.x, e.z))
-        .map((e) => ({ unit: e, info: RW.hitChance(this.map, hero, e, { bonus: ab.bonus, bonusLabel: 'Gezielter Schuss', dmgBonus: ab.dmgBonus }) }))
-        .filter((t) => t.info.ok)
-        .sort((a, b) => b.info.chance - a.info.chance);
-    }
-
-    // Ansturm: freies Feld neben einem sichtbaren Gegner, erreichbar in 6 Feldern
-    chargeTargets(hero) {
-      const ab = RW.ABILITIES.charge;
-      const reach = RW.findReachable(this.map, { x: hero.x, z: hero.z }, ab.range,
-        (x, z) => { const u = this.unitAt(x, z); return u && u !== hero; });
-      const out = [];
-      this.enemies.filter((e) => e.alive && this.isVisible(e.x, e.z)).forEach((e) => {
-        let best = null;
-        for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
-          if (!dx && !dz) continue;
-          const x = e.x + dx;
-          const z = e.z + dz;
-          const c = RW.costTo(reach, x, z);
-          if (!isFinite(c) || (this.unitAt(x, z) && this.unitAt(x, z) !== hero)) continue;
-          const info = RW.hitChance(this.map, { x, z, attack: hero.attack, aimBonus: hero.aimBonus, critBonus: hero.critBonus }, e, { bonus: ab.bonus, bonusLabel: 'Ansturm' });
-          if (info.ok && (!best || info.chance > best.info.chance || (info.chance === best.info.chance && c < best.cost))) best = { unit: e, info, tile: { x, z }, cost: c, reach };
-        }
-        if (best) out.push(best);
-      });
-      return out.sort((a, b) => b.info.chance - a.info.chance);
-    }
-
-    chainTargets(hero) {
-      const ab = RW.ABILITIES.chain;
-      return this.enemies
-        .filter((e) => e.alive && this.isVisible(e.x, e.z) && RW.distance(hero, e) <= ab.range + 0.01 && RW.lineOfSight(this.map, hero, e))
-        .map((e) => ({ unit: e }));
-    }
-
-    wardTargets(hero) {
-      return this.livingHeroes().filter((h) => !h.shield && RW.distance(h, hero) <= RW.ABILITIES.ward.range + 0.01).map((h) => ({ unit: h }));
-    }
-
-    healTargets(hero) {
-      return this.livingHeroes().filter((h) => h.hp < h.maxHp && RW.distance(h, hero) <= RW.ABILITIES.heal.range + 0.01);
-    }
-
-    useAbility(key) {
-      const hero = this.selected;
-      if (!hero || this.busy || this.phase !== 'player') return;
-      const st = this.abilityState(hero, key);
-      if (!st.ok) { this.flashHint(st.why); A().play('error'); return; }
-      A().play('click');
-      if (key === 'attack') {
-        this.tip('aim', 'Die Trefferchance sinkt durch Deckung und Entfernung. Flankierte Gegner (ohne Deckung zu dir) triffst du leichter und kritischer.');
-        return this.enterTarget('attack', this.attackTargets(hero));
-      }
-      if (key === 'aimed') return this.enterTarget('aimed', this.aimedTargets(hero));
-      if (key === 'charge') return this.enterTarget('charge', this.chargeTargets(hero));
-      if (key === 'chain') return this.enterTarget('chain', this.chainTargets(hero));
-      if (key === 'ward') return this.enterTarget('ward', this.wardTargets(hero));
-      if (key === 'heal') return this.enterTarget('heal', this.healTargets(hero).map((h) => ({ unit: h })));
-      if (key === 'fireball') return this.enterAoe();
-      this.cancelMode(true);
-      if (key === 'overwatch') { hero.overwatch = true; this.floatText(hero.headPos, 'Wache', 'info'); A().play('overwatch'); }
-      if (key === 'shieldwall') { hero.shieldwall = true; this.floatText(hero.headPos, 'Schildwall', 'info'); A().play('shield'); }
-      if (key === 'hunker') { hero.hunkered = true; this.floatText(hero.headPos, 'Abgeduckt', 'info'); A().play('hunker'); }
-      hero.ap = 0;
-      this.selectNext();
-    }
-
-    // Zielmodus für Angriff oder Heilung
-    enterTarget(kind, list, preferred) {
-      if (!list.length) return;
-      this.cancelMode(true);
-      this.mode = kind;
-      let idx = preferred ? list.findIndex((t) => t.unit === preferred) : 0;
-      if (idx < 0) idx = 0;
-      this.targeting = { kind, list, idx };
-      this.hideMoveHelpers();
-      this.showTarget();
-    }
-
-    cycleTarget(dir) {
-      const t = this.targeting;
-      if (!t) return;
-      t.idx = (t.idx + dir + t.list.length) % t.list.length;
-      A().play('click');
-      this.showTarget();
-    }
-
-    showTarget() {
-      const { kind, list, idx } = this.targeting;
-      const hero = this.selected;
-      const { unit, info } = list[idx];
-      if (unit !== hero) hero.faceTo(unit.x, unit.z);
-      this.targetRing.visible = true;
-      this.targetRing.material.color.setHex(kind === 'heal' ? 0x60ff90 : kind === 'ward' ? 0x6ab8ff : 0xff4a3a);
-      this.targetRing.position.set(unit.pos.x, 0.05, unit.pos.z);
-      this.aimLine.visible = unit !== hero;
-      if (unit !== hero) {
-        this.aimLine.geometry.setFromPoints([hero.chestPos.setY(1.25), unit.chestPos]);
-        this.aimLine.computeLineDistances();
-        this.aimLine.material.color.setHex(kind === 'heal' ? 0x60ff90 : kind === 'ward' ? 0x6ab8ff : 0xff6b5a);
-      }
-      this.rig.focus(hero.pos.clone().lerp(unit.pos, 0.5));
-      const friendly = kind === 'heal' || kind === 'ward';
-      const names = { attack: hero.attack.name, aimed: 'Gezielter Schuss', charge: 'Ansturm', chain: 'Kettenblitz', heal: 'Heilen', ward: 'Lichtschild' };
-      const count = list.length > 1 ? 'Ziel ' + (idx + 1) + ' / ' + list.length + ' · Tab wechselt' : '';
-      let panel;
-      if (kind === 'heal' || kind === 'ward') {
-        const amt = kind === 'heal' ? Math.min(RW.ABILITIES.heal.amount, unit.maxHp - unit.hp) : RW.ABILITIES.ward.amount;
-        panel = { big: '+' + amt, sub: kind === 'heal' ? 'Lebenspunkte' : 'Schildpunkte', side: [unit.hp + ' / ' + unit.maxHp + ' LP', '1 Aktion'], parts: [] };
-      } else if (kind === 'chain') {
-        const jumps = this.chainSequence(hero, unit);
-        panel = { big: '100%', sub: 'Trifft immer', side: ['Schaden 2–3', 'Sprünge 1–2'],
-          parts: jumps.map((u, i) => ({ label: (i === 0 ? 'Ziel: ' : 'Sprung: ') + u.name, value: u.hp + ' LP' })) };
-      } else {
-        panel = { big: info.chance + '%', sub: 'Trefferchance', side: ['Krit ' + info.crit + '%', 'Schaden ' + info.dmg[0] + '–' + info.dmg[1]], parts: info.parts.slice() };
-        if (kind === 'charge') panel.parts.unshift({ label: 'Sturmweg', value: Math.round(list[idx].cost) + ' Felder' });
-      }
-      Object.assign(panel, { title: names[kind] + ' → ' + unit.name, count, confirm: friendly ? (kind === 'heal' ? 'Heilen' : 'Schützen') : kind === 'chain' ? 'Wirken' : 'Angreifen', danger: !friendly });
-      if (kind === 'charge') {
-        this.clearGroup(this.pathGroup);
-        this.drawPath(RW.buildPath(list[idx].reach, list[idx].tile.x, list[idx].tile.z), 0xff8a40);
-      }
-      this.showPanel(panel);
-      this.updateHud();
-    }
-
-    async confirmTarget() {
-      if (!this.targeting || this.busy) return;
-      const { kind, list, idx } = this.targeting;
-      const hero = this.selected;
-      const entry = list[idx];
-      const { unit, info } = entry;
-      this.cancelMode(true);
-      this.clearGroup(this.pathGroup);
-      this.busy = true;
-      this.updateHud();
-      if (kind === 'ward') {
-        unit.shield = RW.ABILITIES.ward.amount;
-        hero.ap -= RW.ABILITIES.ward.cost;
-        hero.cooldowns.ward = RW.ABILITIES.ward.cd + 1;
-        A().play('ward');
-        this.fx.burst('shield', unit.pos);
-        this.floatText(unit.headPos, 'Lichtschild', 'info');
-        await this.wait(700);
-      } else if (kind === 'chain') {
-        hero.ap = 0;
-        hero.cooldowns.chain = RW.ABILITIES.chain.cd + 1;
-        await this.castChain(hero, unit);
-      } else if (kind === 'charge') {
-        hero.ap = 0;
-        hero.cooldowns.charge = RW.ABILITIES.charge.cd + 1;
-        A().play('charge');
-        hero.speedMul = 2.2;
-        const path = RW.buildPath(entry.reach, entry.tile.x, entry.tile.z);
-        if (path.length) await this.moveUnit(hero, path);
-        hero.speedMul = 1;
-        this.computeVisibility();
-        if (unit.alive && hero.alive) {
-          const hc = RW.hitChance(this.map, hero, unit, { bonus: RW.ABILITIES.charge.bonus, bonusLabel: 'Ansturm' });
-          if (hc.ok) await this.performAttack(hero, unit, hc);
-        }
-      } else if (kind === 'aimed') {
-        hero.ap = 0;
-        hero.hunkered = false;
-        hero.cooldowns.aimed = RW.ABILITIES.aimed.cd + 1;
-        await this.performAttack(hero, unit, info);
-      } else if (kind === 'heal') {
-        const amt = Math.min(RW.ABILITIES.heal.amount, unit.maxHp - unit.hp);
-        unit.hp += amt;
-        hero.ap -= RW.ABILITIES.heal.cost;
-        hero.cooldowns.heal = RW.ABILITIES.heal.cd + 1;
-        A().play('heal');
-        this.fx.burst('heal', unit.pos);
-        this.floatText(unit.headPos, '+' + amt + ' LP', 'heal');
-        await this.wait(700);
-      } else {
-        hero.ap = 0;
-        hero.hunkered = false;
-        await this.performAttack(hero, unit, info);
-      }
-      this.busy = false;
-      if (this.over) return;
-      this.afterAction(hero);
-    }
-
-    afterAction(hero) {
-      if (hero.alive && hero.ap > 0) this.select(hero, false);
-      else this.selectNext();
-    }
-
-    // Feuerball: Feld wählen
-    enterAoe() {
-      this.cancelMode(true);
-      this.mode = 'aoe';
-      this.targeting = { kind: 'aoe', tile: null };
-      this.hideMoveHelpers();
-      this.showPanel({ title: 'Feuerball', big: '100%', sub: 'Trifft immer', side: ['Schaden 2–3', 'Bereich 3×3'], parts: [],
-        count: 'Zielfeld anklicken (Reichweite 8)', confirm: 'Wirken', danger: true, noConfirm: true });
-      this.flashHint('Wähle ein Zielfeld für den Feuerball');
-      this.updateAoe();
-    }
-
-    aoeValid(tile) {
-      const hero = this.selected;
-      if (!tile || !hero) return false;
-      return RW.distance(hero, tile) <= RW.ABILITIES.fireball.range + 0.01 && RW.lineOfSight(this.map, hero, tile) && this.isVisible(tile.x, tile.z);
-    }
-
-    updateAoe() {
-      this.clearGroup(this.aoeGroup);
-      if (this.mode !== 'aoe' || !this.hoverTile) return;
-      const t = this.hoverTile;
-      const ok = this.aoeValid(t);
-      const tiles = RW.aoeTiles(this.map, t.x, t.z, RW.ABILITIES.fireball.radius);
-      tiles.forEach((p) => {
-        const m = new THREE.Mesh(this.tilePlane, ok ? this.matAoe : this.matAoeBad);
-        m.position.copy(this.map.toWorld(p.x, p.z, 0.05));
-        this.aoeGroup.add(m);
-      });
-      const hit = tiles.map((p) => this.unitAt(p.x, p.z)).filter((u) => u && (u.side === 'hero' || this.isVisible(u.x, u.z)));
-      const cover = tiles.filter((p) => this.map.type(p.x, p.z).destroy).length;
-      const barrels = tiles.filter((p) => this.map.char(p.x, p.z) === 'b').length;
-      const list = hit.map((u) => ({ label: u.name + (u.side === 'hero' ? ' (Verbündet!)' : ''), value: u.hp + ' LP', warn: u.side === 'hero' }));
-      if (cover) list.push({ label: 'Zerstört Deckung', value: cover + '×' });
-      if (barrels) list.push({ label: 'Fass explodiert!', value: barrels + '×', warn: true });
-      this.showPanel({ title: 'Feuerball', big: ok ? '100%' : '—', sub: ok ? 'Trifft immer' : 'Außer Reichweite oder Sicht',
-        side: ['Schaden 2–3', 'Bereich 3×3'], parts: list, count: 'Zielfeld anklicken · Esc bricht ab', confirm: 'Wirken', danger: true, noConfirm: true });
-    }
-
-    async castFireball(tile) {
-      const hero = this.selected;
-      if (!this.aoeValid(tile)) { A().play('error'); return; }
-      this.cancelMode(true);
-      this.busy = true;
-      hero.ap = 0;
-      hero.cooldowns.fireball = RW.ABILITIES.fireball.cd + 1;
-      this.updateHud();
-      hero.faceTo(tile.x, tile.z);
-      hero.recoil();
-      A().play('fireballCast');
-      const to = this.map.toWorld(tile.x, tile.z, 0.5);
-      await this.shoot(hero.chestPos.setY(1.6), to, 'fireball', 2.5);
-      A().play('explosion');
-      this.fx.burst('explosion', to);
-      this.world.flash(to, 0xff7a30, 40);
-      this.rig.shake(1.1);
-      const tiles = RW.aoeTiles(this.map, tile.x, tile.z, RW.ABILITIES.fireball.radius);
-      const victims = tiles.map((p) => this.unitAt(p.x, p.z)).filter(Boolean);
-      const barrels = tiles.filter((p) => this.map.char(p.x, p.z) === 'b');
-      tiles.forEach((p) => { if (this.map.char(p.x, p.z) !== 'b') this.map.destroyTile(p.x, p.z); });
-      const deaths = [];
-      victims.forEach((u) => {
-        const d = this.dealDamage(u, RW.rollDamage(RW.ABILITIES.fireball.dmg));
-        u.hunkered = false;
-        if (u.side === 'enemy') u.setVisible(true);
-        this.floatText(u.headPos, d.taken ? '−' + d.taken : 'Schild hält!', d.taken ? 'hit' : 'info');
-        u.hitReact();
-        if (u.hp <= 0) deaths.push(u);
-      });
-      await this.wait(600);
-      for (const u of deaths) await this.kill(u, hero);
-      if (barrels.length) await this.explodeBarrels(barrels, hero);
-      const sleepers = victims.filter((u) => u.side === 'enemy' && u.alive && !u.active);
-      this.computeVisibility();
-      if (sleepers.length) await this.activatePods(sleepers);
-      this.busy = false;
-      if (!this.over) this.afterAction(hero);
-    }
-
-    // Reihenfolge der Kettenblitz-Sprünge
-    chainSequence(hero, first) {
-      const seq = [first];
-      const ab = RW.ABILITIES.chain;
-      let cur = first;
-      for (let i = 0; i < 2; i++) {
-        const next = this.enemies
-          .filter((e) => e.alive && !seq.includes(e) && this.isVisible(e.x, e.z) && RW.distance(e, cur) <= ab.jump)
-          .sort((a, b) => RW.distance(a, cur) - RW.distance(b, cur))[0];
-        if (!next) break;
-        seq.push(next);
-        cur = next;
-      }
-      return seq;
-    }
-
-    boltLine(a, b) {
-      const pts = [];
-      const n = 10;
-      for (let i = 0; i <= n; i++) {
-        const p = a.clone().lerp(b, i / n);
-        if (i > 0 && i < n) p.add(new THREE.Vector3((Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6));
-        pts.push(p);
-      }
-      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xc8f0ff, toneMapped: false, transparent: true }));
-      this.scene.add(line);
-      let t = 0;
-      const fade = () => {
-        t += 0.05;
-        line.material.opacity = 1 - t;
-        if (t < 1) requestAnimationFrame(fade); else { this.scene.remove(line); line.geometry.dispose(); }
-      };
-      requestAnimationFrame(fade);
-    }
-
-    async castChain(hero, first) {
-      const ab = RW.ABILITIES.chain;
-      const seq = this.chainSequence(hero, first);
-      hero.faceTo(first.x, first.z);
-      hero.recoil();
-      A().play('chain');
-      let from = hero.chestPos.setY(1.9);
-      const deaths = [];
-      for (let i = 0; i < seq.length; i++) {
-        const u = seq[i];
-        const to = u.chestPos;
-        this.boltLine(from, to);
-        this.world.flash(to, 0x9ad8ff, 18);
-        this.fx.burst('magic', to, 30);
-        const d = this.dealDamage(u, RW.rollDamage(i === 0 ? ab.dmg : ab.jumpDmg));
-        this.floatText(u.headPos, d.taken ? '−' + d.taken : 'Schild hält!', d.taken ? 'hit' : 'info');
-        u.hitReact();
-        if (u.side === 'enemy') u.setVisible(true);
-        if (u.hp <= 0) deaths.push(u);
-        from = to;
-        await this.wait(220);
-      }
-      this.rig.shake(0.4);
-      await this.wait(400);
-      for (const u of deaths) await this.kill(u, hero);
-    }
-
-    // Fässer explodieren in einer Kette
-    async explodeBarrels(tiles, by) {
-      const queue = tiles.slice();
-      const done = new Set();
-      while (queue.length) {
-        const t = queue.shift();
-        const key = t.z * this.map.w + t.x;
-        if (done.has(key)) continue;
-        done.add(key);
-        const p = this.map.toWorld(t.x, t.z, 0.5);
-        A().play('barrel');
-        this.fx.burst('explosion', p);
-        this.world.flash(p, 0xff9a40, 30);
-        this.rig.shake(0.9);
-        const area = RW.aoeTiles(this.map, t.x, t.z, 1.5);
-        area.forEach((a) => { if (this.map.char(a.x, a.z) === 'b') queue.push(a); });
-        area.forEach((a) => this.map.destroyTile(a.x, a.z));
-        const victims = area.map((a) => this.unitAt(a.x, a.z)).filter(Boolean);
-        const deaths = [];
-        victims.forEach((u) => {
-          const d = this.dealDamage(u, 2);
-          this.floatText(u.headPos, d.taken ? '−' + d.taken : 'Schild hält!', d.taken ? 'hit' : 'info');
-          u.hitReact();
-          if (u.side === 'enemy') u.setVisible(true);
-          if (u.hp <= 0) deaths.push(u);
-        });
-        await this.wait(450);
-        for (const u of deaths) await this.kill(u, by);
-      }
-    }
-
-    cancelMode(silent) {
-      if (this.mode === 'move') return;
-      this.mode = 'move';
-      this.targeting = null;
-      this.targetRing.visible = false;
-      this.aimLine.visible = false;
-      this.clearGroup(this.aoeGroup);
-      $('target-panel').classList.remove('show');
-      if (!silent) {
-        if (this.selected) this.rig.focus(this.selected.pos);
-        this.showRange();
-        this.updateHud();
+        const result = {
+          win, stats: this.stats, turns: this.turn, reason: win ? '' : this.loseReason || 'Die Truppe wurde geschlagen.',
+          heroes: this.heroes.filter((h) => !h.summoned).map((h) => ({ id: h.id, name: h.name, hp: h.hp, maxHp: h.maxHp, dead: h.dead, kills: this.heroKills[h.id] || 0, items: (h.items || []).slice() })),
+        };
+        setTimeout(() => this.app.missionEnded(result, this), win && obj === 'survive' ? 2200 : 1500);
       }
     }
 
@@ -896,8 +803,26 @@
       this.hideMoveHelpers();
       this.updateHud();
       await this.moveUnit(unit, real);
-      const seen = this.computeVisibility();
-      if (this.mission.objective === 'evac' && this.map.isExit(unit.x, unit.z)) {
+      if (this.map.isFire(unit.x, unit.z)) this.addStatus(unit, { burn: 2 });
+      await this.objectiveStep(unit);
+      if (!this.over) await this.afterHeroAction();
+      this.busy = false;
+      if (this.over) return;
+      if (unit.alive && unit.ap > 0) this.select(unit, false);
+      else this.selectNext();
+    }
+
+    async afterHeroAction() {
+      const wake = (this.pendingWake || []).filter((e) => e.alive && !e.active);
+      this.pendingWake = [];
+      const seen = this.computeVisibility().concat(this.detect(), wake);
+      if (seen.length) await this.activatePods([...new Set(seen)]);
+    }
+
+    // Missionsziele nach einer Bewegung: Runenkreis, Gefangene, Artefakt
+    async objectiveStep(unit) {
+      const obj = this.mission.objective;
+      if (obj === 'evac' && this.map.isExit(unit.x, unit.z) && !unit.summoned) {
         A().play('evac');
         this.fx.burst('evac', unit.pos);
         this.floatText(unit.headPos, 'Entkommen!', 'heal');
@@ -908,11 +833,37 @@
         this.updateObjective();
         this.checkEnd();
       }
-      if (seen.length) await this.activatePods(seen);
-      this.busy = false;
-      if (this.over) return;
-      if (unit.alive && unit.ap > 0) this.select(unit, false);
-      else this.selectNext();
+      if (obj === 'rescue' && !unit.summoned) {
+        const free = this.npcs.filter((n) => n.alive && n.cls === 'villager' && Math.max(Math.abs(n.x - unit.x), Math.abs(n.z - unit.z)) <= 1);
+        for (const n of free) {
+          A().play('evac');
+          this.fx.burst('evac', n.pos);
+          this.floatText(n.headPos, 'Befreit!', 'heal');
+          this.removeLabel(n);
+          this.stats.rescued++;
+          await n.evac();
+        }
+        if (free.length) { this.updateObjective(); this.checkEnd(); }
+      }
+      if (obj === 'artifact' && !unit.summoned) {
+        const a = this.map.artifact;
+        if (a && Math.max(Math.abs(a.x - unit.x), Math.abs(a.z - unit.z)) <= 1) {
+          this.map.removeArtifact();
+          unit.carry = true;
+          A().play('ward');
+          this.fx.burst('magic', unit.chestPos, 40);
+          this.floatText(unit.headPos, 'Artefakt genommen!', 'heal');
+          this.banner('Das Siegel ist euer!', 'Bringt es zum Runenkreis', 'player');
+          this.updateObjective();
+        }
+        if (unit.carry && this.map.isExit(unit.x, unit.z)) {
+          A().play('evac');
+          this.fx.burst('evac', unit.pos);
+          this.artifactSecured = true;
+          this.banner('Artefakt in Sicherheit!', 'Die Runenwacht zieht ab', 'player');
+          this.checkEnd();
+        }
+      }
     }
 
     // ---------- Markierungen ----------
@@ -925,6 +876,9 @@
       this.matEdgeTwo = basic(COL_TWO, 0.95);
       this.matAoe = basic(0xff6a20, 0.45);
       this.matAoeBad = basic(0x888888, 0.3);
+      this.matDetect = basic(0xff2a20, 0.17);
+      this.detectGroup = new THREE.Group();
+      s.add(this.detectGroup);
       this.rangeGroup = new THREE.Group();
       this.pathGroup = new THREE.Group();
       this.coverGroup = new THREE.Group();
@@ -1035,7 +989,9 @@
       const cost = this.reach ? RW.costTo(this.reach, x, z) : Infinity;
       if (visibleUnit && visibleUnit.side === 'enemy') {
         title = visibleUnit.name;
-        line = visibleUnit.hp + ' / ' + visibleUnit.maxHp + ' LP';
+        line = visibleUnit.hp + ' / ' + visibleUnit.maxHp + ' LP' + (visibleUnit.active ? '' : ' · ahnungslos');
+        const sts = Object.keys(visibleUnit.status).filter((k) => visibleUnit.status[k] > 0).map((k) => RW.STATUS[k].name);
+        if (sts.length) line += ' · ' + sts.join(', ');
         cls = 'enemy';
         if (hero && hero.ap > 0) {
           const hc = RW.hitChance(this.map, hero, visibleUnit);
@@ -1045,6 +1001,9 @@
       } else if (visibleUnit) {
         title = visibleUnit.name;
         line = visibleUnit.info.label + ' · ' + visibleUnit.hp + ' / ' + visibleUnit.maxHp + ' LP';
+        if (visibleUnit.side === 'npc') line += visibleUnit.cls === 'villager' ? ' · Stell einen Helden daneben, um ihn zu befreien' : ' · Fährt jede Runde 3 Felder';
+        const sts = Object.keys(visibleUnit.status).filter((k) => visibleUnit.status[k] > 0).map((k) => RW.STATUS[k].name);
+        if (sts.length) line += ' · ' + sts.join(', ');
         cls = 'hero';
         this.cursorMat.color.setHex(0xf6efe2);
       } else if (hero && isFinite(cost) && cost > 0) {
@@ -1055,11 +1014,16 @@
         const bc = RW.bestCover(this.map, x, z);
         line = bc === 2 ? 'Volle Deckung möglich' : bc === 1 ? 'Halbe Deckung möglich' : 'Keine Deckung';
         if (this.mission.objective === 'evac' && this.map.isExit(x, z)) line = 'Runenkreis – Held entkommt';
+        if (hero.carry && this.map.isExit(x, z)) line = 'Runenkreis – Artefakt in Sicherheit bringen';
+        if (this.map.isFire(x, z)) line += ' · brennt!';
+        if (this.map.isSmoke(x, z)) line += ' · Rauch (−20 Zielen gegen dich)';
+        if (this.map.heightAt(x, z)) line += ' · Anhöhe (+10 Zielen)';
+        if (this.inDetection(x, z) && !hero.hidden) { title += ' · Entdeckungsgefahr!'; cls = 'enemy'; }
         this.drawPath(RW.buildPath(this.reach, x, z), color);
         this.drawCover(x, z);
         // Wer flankiert wen von diesem Feld aus?
         const tile = { x, z };
-        const proxy = { x, z, attack: hero.attack, aimBonus: hero.aimBonus, critBonus: hero.critBonus };
+        const proxy = RW.at(hero, x, z);
         let flanks = 0;
         let exposed = 0;
         this.enemies.filter((e) => e.alive && this.isVisible(e.x, e.z)).forEach((e) => {
@@ -1155,13 +1119,28 @@
           txt += ' · Verfolger in ' + (n === rf.every ? rf.every : n) + (n === 1 ? ' Runde' : ' Runden');
         }
       }
+      if (obj === 'rescue') {
+        const vill = this.npcs.filter((n) => n.cls === 'villager');
+        txt = 'Befreit: ' + this.stats.rescued + ' von ' + vill.length;
+      }
+      if (obj === 'artifact') {
+        const carrier = this.heroes.find((h) => h.alive && h.carry);
+        txt = this.artifactSecured ? 'Artefakt in Sicherheit' : carrier ? carrier.name + ' trägt das Artefakt – zum Runenkreis!' : 'Das Artefakt liegt noch beim Feind';
+      }
+      if (obj === 'escort') {
+        const w = this.npcs.find((n) => n.cls === 'wagon');
+        txt = w && w.alive ? 'Wagen: ' + w.hp + ' / ' + w.maxHp + ' LP · fährt nach eurem Zug' : 'Der Wagen ist verloren';
+      }
+      if (this.concealed) txt = 'Verborgen · ' + txt;
       $('obj-progress').textContent = txt;
+      document.body.classList.toggle('concealed', !!this.concealed && !this.over);
     }
 
     updateHud() {
       $('turn-num').textContent = 'Runde ' + Math.max(1, this.turn);
       const pl = this.phase === 'player';
-      $('turn-phase').textContent = this.over ? '' : pl ? 'Euer Zug' : 'Feindlicher Zug';
+      $('turn-phase').textContent = this.over ? '' : pl ? (this.concealed ? 'Verborgen' : 'Euer Zug') : 'Feindlicher Zug';
+      document.body.classList.toggle('concealed', !!this.concealed && !this.over);
       $('turn').className = pl ? 'player' : 'enemy';
       this.cards.forEach(({ u, card }) => {
         card.classList.toggle('selected', u === this.selected);
@@ -1178,6 +1157,9 @@
           if (u.shieldwall) st.push(RW.icon('shield', 15));
           if (u.hunkered) st.push(RW.icon('hunker', 15));
           if (u.shield) st.push(RW.icon('ward', 15));
+          if (u.hidden) st.push(RW.icon('hidden', 15));
+          if (u.carry) st.push(RW.icon('gem', 15));
+          Object.keys(u.status).forEach((k) => { if (u.status[k] > 0) st.push(RW.icon(RW.STATUS[k].icon, 15)); });
         }
         card.querySelector('.uc-status').innerHTML = st.join('');
       });
@@ -1188,7 +1170,7 @@
       let hint = '';
       if (this.hintFlash) hint = this.hintFlash;
       else if (!pl || this.over) hint = '';
-      else if (this.mode === 'heal' || this.mode === 'ward') hint = 'Enter oder Klick auf den Verbündeten · Esc bricht ab';
+      else if (this.targeting && this.targeting.kind === 'ally') hint = 'Enter oder Klick auf den Verbündeten · Esc bricht ab';
       else if (this.isTargetMode()) hint = 'Enter oder Klick auf das Ziel · Tab wechselt · Esc bricht ab';
       else if (this.mode === 'aoe') hint = 'Zielfeld anklicken · Esc bricht ab';
       else if (allDone) hint = 'Alle Helden haben gehandelt – Runde beenden';
@@ -1202,16 +1184,18 @@
       const show = hero && hero.alive && this.phase === 'player' && !this.busy && !this.over;
       bar.classList.toggle('show', !!show);
       if (!show) { bar.textContent = ''; this.barKey = ''; return; }
-      const states = hero.abilities.map((k) => this.abilityState(hero, k));
-      const key = hero.name + this.mode + states.map((s) => s.ok + s.cd).join() + hero.ap;
+      const states = this.barKeys(hero).map((k) => this.abilityState(hero, k));
+      const key = hero.name + this.mode + (this.targeting ? this.targeting.key : '') + states.map((s) => s.ok + s.cd + s.count).join() + hero.ap;
       if (key === this.barKey) return;
       this.barKey = key;
       bar.textContent = '';
+      $('tooltip').classList.remove('show');
       states.forEach((s, i) => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'ability' + (s.ok ? '' : ' off') + (s.key === this.mode || (s.key === 'fireball' && this.mode === 'aoe') ? ' active' : '') + (RW.ABILITIES[s.key].promo ? ' promo' : '');
-        b.innerHTML = RW.icon(s.icon, 26) + '<kbd>' + (i + 1) + '</kbd>' + (s.cd > 0 ? '<span class="cd">' + s.cd + '</span>' : '');
+        const isPerk = hero.perkKeys && hero.perkKeys.includes(s.key);
+        b.className = 'ability' + (s.ok ? '' : ' off') + (this.targeting && this.targeting.key === s.key ? ' active' : '') + (isPerk ? ' promo' : '') + (s.item ? ' item' : '');
+        b.innerHTML = RW.icon(s.icon, 26) + '<kbd>' + (i + 1) + '</kbd>' + (s.cd > 0 ? '<span class="cd">' + s.cd + '</span>' : '') + (s.item ? '<span class="cnt">' + s.count + '</span>' : '');
         b.addEventListener('click', () => this.useAbility(s.key));
         b.addEventListener('mouseenter', () => this.showTooltip(b, s));
         b.addEventListener('mouseleave', () => $('tooltip').classList.remove('show'));
@@ -1226,7 +1210,7 @@
     showTooltip(el, s) {
       const tt = $('tooltip');
       tt.querySelector('.tt-name').textContent = s.name;
-      tt.querySelector('.tt-cost').textContent = s.cost;
+      tt.querySelector('.tt-cost').textContent = s.item ? 'Gegenstand · ' + s.cost : s.cost;
       tt.querySelector('.tt-desc').textContent = s.desc;
       tt.querySelector('.tt-why').textContent = s.ok ? '' : s.why;
       const r = el.getBoundingClientRect();
@@ -1313,7 +1297,7 @@
     }
 
     updateLabels() {
-      const units = this.heroes.filter((h) => h.alive).concat(this.enemies.filter((e) => e.alive));
+      const units = this.heroes.filter((h) => h.alive).concat(this.enemies.filter((e) => e.alive), this.npcs.filter((n) => n.alive));
       units.forEach((u) => {
         const l = this.labelFor(u);
         if (l.hp !== u.hp || l.pips.length !== u.maxHp) {
@@ -1321,13 +1305,16 @@
           l.hp = u.hp;
         }
         const mk = this.marks.get(u) || [];
-        const st = (u.overwatch ? 'eye ' : '') + (u.shieldwall ? 'shield ' : '') + (u.hunkered ? 'hunker ' : '') + (u.shield ? 'ward ' : '') + (u.rally ? 'rally ' : '') + mk.map((m) => 'mk-' + m).join(' ');
+        const sts = Object.keys(u.status).filter((k) => u.status[k] > 0).map((k) => RW.STATUS[k].icon + ' ').join('');
+        const st = (u.overwatch ? 'eye ' : '') + (u.shieldwall ? 'shield ' : '') + (u.hunkered ? 'hunker ' : '') + (u.shield ? 'ward ' : '') + (u.rally ? 'rally ' : '') +
+          (u.hidden ? 'hidden ' : '') + (u.carry ? 'gem ' : '') + (u.side === 'enemy' && !u.active && this.concealed ? 'mk-unaware ' : '') + sts + mk.map((m) => 'mk-' + m).join(' ');
         if (st !== l.st) {
           l.st = st;
           l.status.innerHTML = st.trim() ? st.trim().split(' ').map((k) => {
             if (k === 'mk-target') return '<i class="mk flank">' + RW.icon('target', 16) + '</i>';
             if (k === 'mk-eye') return '<i class="mk danger">' + RW.icon('eye', 16) + '</i>';
             if (k === 'rally') return '<i class="mk rally">' + RW.icon('flag', 14) + '</i>';
+            if (k === 'mk-unaware') return '<i class="mk unaware">?</i>';
             return RW.icon(k, 14);
           }).join('') : '';
         }
@@ -1454,8 +1441,9 @@
         }
         return;
       }
-      if (this.mode === 'aoe') { this.castFireball(t); return; }
+      if (this.mode === 'aoe') { this.castTile(t); return; }
       if (seenUnit && seenUnit.side === 'hero') { this.select(seenUnit, true); return; }
+      if (seenUnit && seenUnit.side === 'npc') return;
       if (seenUnit && seenUnit.side === 'enemy') {
         const hero = this.selected;
         if (hero && hero.ap > 0) {
@@ -1490,11 +1478,9 @@
       } else if (k === ' ') {
         e.preventDefault();
         if (this.selected) this.rig.focus(this.selected.pos);
-      } else if (/^[1-5]$/.test(k) && this.selected && this.phase === 'player' && !this.busy) {
-        const key = this.selected.abilities[Number(k) - 1];
-        if (!key) return;
-        if (key === this.mode) this.confirmTarget();
-        else this.useAbility(key);
+      } else if (/^[1-9]$/.test(k) && this.selected && this.phase === 'player' && !this.busy) {
+        const key = this.barKeys(this.selected)[Number(k) - 1];
+        if (key) this.useAbility(key);
       } else if (k.startsWith('arrow')) e.preventDefault();
     }
 
@@ -1511,6 +1497,7 @@
       if (px || pz) this.rig.pan(px * panSpeed, pz * panSpeed);
 
       this.heroes.forEach((u) => u.update(dt, time));
+      this.npcs.forEach((u) => u.update(dt, time));
       this.enemies.forEach((u) => u.update(dt, time));
       if (this.busy && this.selected && this.selected.moving) this.rig.focus(this.selected.pos);
 
@@ -1576,6 +1563,7 @@
       $('cursor-tip').classList.remove('show');
       $('tooltip').classList.remove('show');
       $('banner').className = '';
+      document.body.classList.remove('concealed');
     }
   };
 })();

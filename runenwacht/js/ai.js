@@ -1,8 +1,6 @@
 // Runenwacht – Gegner-KI: sucht Deckung, flankiert, greift das beste Ziel an
 (function () {
-  function proxy(enemy, t) {
-    return { x: t.x, z: t.z, attack: enemy.attack, aimBonus: enemy.aimBonus };
-  }
+  function proxy(enemy, t) { return RW.at(enemy, t.x, t.z); }
 
   // Wie gut ist ein Feld gegen die Helden geschützt? (0 = schlecht)
   function defenseScore(map, tile, heroes) {
@@ -23,7 +21,7 @@
 
   function candidates(game, enemy, maxCost) {
     const reach = RW.findReachable(game.map, { x: enemy.x, z: enemy.z }, maxCost,
-      (x, z) => { const u = game.unitAt(x, z); return u && u !== enemy; });
+      (x, z) => { const u = game.unitAt(x, z); return u && u !== enemy; }, { fly: enemy.fly });
     const list = [];
     reach.dist.forEach((d, k) => list.push({ x: k % game.map.w, z: Math.floor(k / game.map.w), cost: d }));
     return { reach, list };
@@ -32,7 +30,7 @@
   RW.AI = {
     // Freie Bewegung in Deckung, wenn eine Gruppe entdeckt wird
     scamper(game, enemy) {
-      const heroes = game.livingHeroes();
+      const heroes = game.enemyTargets();
       const { reach, list } = candidates(game, enemy, enemy.mobility);
       let best = null;
       let bestScore = -Infinity;
@@ -47,11 +45,12 @@
     // Plan für einen Zug: { path, target } – target = Held, der danach angegriffen wird
     decide(game, enemy) {
       const map = game.map;
-      const heroes = game.livingHeroes();
+      let heroes = game.enemyTargets();
+      if (enemy.tauntBy && enemy.tauntBy.alive && enemy.has('taunt')) heroes = [enemy.tauntBy];
       if (!heroes.length) return { path: null, target: null };
       const { reach, list } = candidates(game, enemy, enemy.mobility * 2);
       const atk = enemy.attack;
-      const killBonus = (h) => (h.hp <= atk.dmg[1] ? 10 : 0) + (h.hunkered ? -15 : 0);
+      const killBonus = (h) => (h.hp <= atk.dmg[1] ? 10 : 0) + (h.hunkered ? -15 : 0) + (h.cls === 'wagon' ? -4 : 0) + (h.carry ? 10 : 0) + (h.summoned ? -8 : 0);
 
       let best = null;
       let bestScore = -Infinity;
@@ -63,6 +62,7 @@
           if (!hc.ok) return;
           let s = hc.chance + killBonus(h) + (hc.flanked ? 12 : 0) - t.cost * 0.8;
           if (!atk.melee) s += defenseScore(map, t, heroes) * 0.8;
+          if (map.isFire(t.x, t.z) && !enemy.fly) s -= 25;
           if (s > bestScore) { bestScore = s; best = { tile: t, target: h }; }
         });
       });
@@ -78,7 +78,7 @@
       let moveScore = -Infinity;
       list.forEach((t) => {
         const d = nearestHeroDist(t, heroes);
-        const s = -Math.abs(d - want) * 6 + (atk.melee ? 0 : defenseScore(map, t, heroes) * 0.6) - t.cost * 0.2;
+        const s = -Math.abs(d - want) * 6 + (atk.melee ? 0 : defenseScore(map, t, heroes) * 0.6) - t.cost * 0.2 - (map.isFire(t.x, t.z) && !enemy.fly ? 25 : 0);
         if (s > moveScore) { moveScore = s; move = t; }
       });
       if (!move || move.cost === 0) return { path: null, target: null };

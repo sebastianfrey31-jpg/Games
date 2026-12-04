@@ -6,7 +6,9 @@
   ];
 
   // isBlocked(x, z) meldet Felder, auf denen eine andere Einheit steht.
-  RW.findReachable = function (map, start, maxCost, isBlocked) {
+  // opts.fly: Geister und Fliegende überqueren Hindernisse (landen aber nur auf begehbaren Feldern)
+  RW.findReachable = function (map, start, maxCost, isBlocked, opts) {
+    const fly = opts && opts.fly;
     const key = (x, z) => z * map.w + x;
     const dist = new Map();
     const prev = new Map();
@@ -23,10 +25,16 @@
       for (const [dx, dz, cost] of DIRS) {
         const nx = cur.x + dx;
         const nz = cur.z + dz;
-        if (!map.walkable(nx, nz) || isBlocked(nx, nz)) continue;
-        // Keine Ecken abschneiden an Mauern, Bäumen usw.
-        if (dx !== 0 && dz !== 0 && (!map.walkable(cur.x + dx, cur.z) || !map.walkable(cur.x, cur.z + dz))) continue;
-        const nd = cur.d + cost;
+        if (fly) {
+          if (!map.inside(nx, nz)) continue;
+          if (map.walkable(nx, nz) && isBlocked(nx, nz)) continue;
+        } else {
+          if (!map.walkable(nx, nz) || isBlocked(nx, nz)) continue;
+          // Keine Ecken abschneiden an Mauern, Bäumen usw.
+          if (dx !== 0 && dz !== 0 && (!map.walkable(cur.x + dx, cur.z) || !map.walkable(cur.x, cur.z + dz))) continue;
+        }
+        const t = map.type(nx, nz);
+        const nd = cur.d + cost + (fly ? 0 : (t.slow ? 1 : 0) + (t.height && !map.type(cur.x, cur.z).height ? 0.5 : 0));
         if (nd > maxCost + 1e-6) continue;
         const k = key(nx, nz);
         if (!dist.has(k) || nd < dist.get(k) - 1e-6) {
@@ -36,6 +44,7 @@
         }
       }
     }
+    if (fly) [...dist.keys()].forEach((k) => { if (!map.walkable(k % map.w, Math.floor(k / map.w))) dist.delete(k); });
     return { dist, prev, start, w: map.w };
   };
 

@@ -326,13 +326,248 @@
     return g;
   }
 
-  const BUILDERS = { knight: aldric, archer: sera, mage: morwen, priest: elia, skeleton, orc, goblin, warg, warchief, necromancer };
+
+  // ---------------- Neue Helden ----------------
+  function assassin() {
+    const g = new THREE.Group();
+    const cloth = rimMat(0x141214, BONE);
+    const red = rimMat(0x4a1018, 0xc04050, { rimStrength: 1.3 });
+    [-0.11, 0.11].forEach((x) => P(g, cyl(0.07, 0.06, 0.66), cloth, x, 0.33, 0));
+    P(g, cyl(0.22, 0.26, 0.62), rimMat(0x1c1a1e, BONE), 0, 0.98, 0);
+    [-1, 1].forEach((s) => P(g, cyl(0.065, 0.055, 0.56), cloth, s * 0.3, 1.0, 0.08, 0.4, 0, s * 0.2));
+    P(g, sph(0.21, 12, 10), cloth, 0, 1.55, -0.02).scale.set(1, 1.1, 1.05);
+    P(g, sph(0.14, 10, 8), new THREE.MeshBasicMaterial({ color: 0x020202 }), 0, 1.53, 0.1).scale.set(1, 0.8, 0.6);
+    [-0.05, 0.05].forEach((x) => P(g, sph(0.02, 6, 4), glow(0xff6070, 3), x, 1.56, 0.17));
+    P(g, cyl(0.19, 0.22, 0.16, 10), red, 0, 1.4, 0.03);
+    cape(g, rimMat(0x101012, BONE, { side: THREE.DoubleSide }), 0.55, 0.9, 0.95, -0.26);
+    [-1, 1].forEach((s) => {
+      const d = P(g, new THREE.ConeGeometry(0.035, 0.45, 4), rimMat(0xc8ccd4, BONE, { metalness: 0.9 }), s * 0.36, 0.78, 0.3, 1.2);
+      d.rotation.z = s * 0.2;
+    });
+    return g;
+  }
+
+  function gunner() {
+    const g = new THREE.Group();
+    const iron = rimMat(0x34323a, BONE, { metalness: 0.6, roughness: 0.4 });
+    const leather = rimMat(0x3a2a1a, BONE);
+    [-0.15, 0.15].forEach((x) => P(g, cyl(0.12, 0.11, 0.42), leather, x, 0.21, 0));
+    P(g, cyl(0.38, 0.34, 0.62, 10), rimMat(0x2a2420, BONE), 0, 0.72, 0);
+    P(g, new THREE.TorusGeometry(0.36, 0.04, 4, 16), rimMat(0x6a4a2a, BONE), 0, 0.82, 0, Math.PI / 2, 0, 0.4);
+    [-1, 1].forEach((s) => P(g, cyl(0.1, 0.09, 0.46), leather, s * 0.42, 0.78, 0.04, 0, 0, s * 0.2));
+    P(g, sph(0.2, 10, 8), rimMat(0xc89a7a, BONE), 0, 1.18, 0.02);
+    P(g, new THREE.ConeGeometry(0.2, 0.5, 8), rimMat(0x8a6a4a, 0xd8a060, { rimStrength: 1.2 }), 0, 0.92, 0.12, Math.PI);
+    P(g, sph(0.22, 10, 6, ), iron, 0, 1.28, 0).scale.set(1, 0.7, 1);
+    P(g, new THREE.BoxGeometry(0.34, 0.05, 0.06), glow(0xffb050, 1.2), 0, 1.2, 0.2);
+    const cannon = P(g, cyl(0.1, 0.12, 0.95, 10), iron, 0.4, 1.12, 0.02, 0, 0, Math.PI / 2 - 0.35);
+    cannon.rotation.y = -0.3;
+    P(g, cyl(0.13, 0.13, 0.1, 10), rimMat(0x8a7a54, BONE, { metalness: 0.7 }), 0.78, 1.28, 0.14, 0, 0, Math.PI / 2 - 0.35);
+    return g;
+  }
+
+  function druid() {
+    const g = new THREE.Group();
+    const leaf = rimMat(0x1a2418, 0x8ad08a, { rimStrength: 1.1 });
+    robe(g, rimMat(0x161a14, BONE), 0.28, 0.54, 1.3, 0.68, 0.1);
+    P(g, cyl(0.27, 0.29, 0.5), leaf, 0, 1.25, 0);
+    [-1, 1].forEach((s) => P(g, cyl(0.09, 0.15, 0.58), leaf, s * 0.35, 1.1, 0.06, 0, 0, s * 0.3));
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2;
+      P(g, new THREE.ConeGeometry(0.08, 0.3, 4), leaf, Math.cos(a) * 0.32, 1.45, Math.sin(a) * 0.32, Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6);
+    }
+    P(g, sph(0.2, 12, 10), rimMat(0x2a2420, BONE), 0, 1.62, 0);
+    P(g, sph(0.13, 10, 8), new THREE.MeshBasicMaterial({ color: 0x030303 }), 0, 1.6, 0.1).scale.set(1, 1, 0.6);
+    [-0.05, 0.05].forEach((x) => P(g, sph(0.02, 6, 4), glow(0x9aff9a, 3), x, 1.62, 0.17));
+    [-1, 1].forEach((s) => {
+      P(g, cyl(0.02, 0.03, 0.4, 5), rimMat(0x6a5a44, BONE), s * 0.14, 1.9, -0.02, 0, 0, -s * 0.5);
+      P(g, cyl(0.015, 0.02, 0.2, 5), rimMat(0x6a5a44, BONE), s * 0.26, 2.02, -0.02, 0, 0, s * 0.4);
+    });
+    P(g, cyl(0.035, 0.045, 1.9, 6), rimMat(0x3a2a1a, BONE), 0.55, 0.95, 0.1, 0, 0, -0.05);
+    P(g, sph(0.12, 8, 6), glow(0x6aff8a, 2.5), 0.5, 1.95, 0.1);
+    for (let k = 0; k < 3; k++) P(g, new THREE.ConeGeometry(0.05, 0.25, 4), leaf, 0.5 + (k - 1) * 0.12, 1.92, 0.1, 0, 0, (k - 1) * 0.8);
+    return g;
+  }
+
+  function wolf() {
+    const g = new THREE.Group();
+    const fur = rimMat(0x4a4642, BONE);
+    const body = P(g, new THREE.CapsuleGeometry(0.24, 0.65, 4, 10), fur, 0, 0.6, 0, Math.PI / 2);
+    body.scale.set(1, 1, 0.9);
+    [[-0.15, 0.32], [0.15, 0.32], [-0.15, -0.32], [0.15, -0.32]].forEach(([x, z]) => P(g, cyl(0.06, 0.045, 0.5, 6), fur, x, 0.25, z));
+    P(g, sph(0.22, 9, 7), fur, 0, 0.82, 0.55);
+    P(g, new THREE.ConeGeometry(0.1, 0.32, 7), rimMat(0x2a2624, BONE), 0, 0.76, 0.8, Math.PI / 2);
+    [-0.09, 0.09].forEach((x) => P(g, new THREE.ConeGeometry(0.05, 0.18, 4), fur, x, 1.04, 0.5, -0.2));
+    [-0.08, 0.08].forEach((x) => P(g, sph(0.03, 6, 4), glow(0x9ad8ff, 4), x, 0.86, 0.74));
+    P(g, new THREE.ConeGeometry(0.07, 0.5, 6), fur, 0, 0.75, -0.6, -Math.PI / 2.4);
+    return g;
+  }
+
+  // ---------------- Neue Gegner ----------------
+  function troll() {
+    const g = new THREE.Group();
+    const skin = rimMat(0x34403a, BLOOD);
+    [-0.25, 0.25].forEach((x) => P(g, cyl(0.2, 0.17, 0.7, 7), skin, x, 0.35, 0));
+    const body = P(g, cyl(0.5, 0.42, 1.0, 9), rimMat(0x2a3430, BLOOD), 0, 1.15, -0.05, 0.25);
+    body.scale.set(1.1, 1, 0.9);
+    P(g, sph(0.22, 8, 6), rimMat(0x3a5a2a, BLOOD), -0.3, 1.5, -0.25);
+    [-1, 1].forEach((s) => {
+      P(g, sph(0.24, 8, 6), skin, s * 0.62, 1.48, 0.05);
+      P(g, cyl(0.17, 0.14, 1.0, 7), skin, s * 0.72, 0.95, 0.15, 0.15, 0, s * 0.1);
+    });
+    P(g, sph(0.24, 9, 7), skin, 0, 1.72, 0.32);
+    [-0.08, 0.08].forEach((x) => P(g, sph(0.035, 6, 4), glow(0xffaa20, 3), x, 1.76, 0.52));
+    P(g, new THREE.ConeGeometry(0.06, 0.18, 5), rimMat(0xe0d8c4, BLOOD), 0, 1.62, 0.54, -0.4);
+    const club = P(g, cyl(0.08, 0.2, 1.3, 7), rimMat(0x3a2a1a, BLOOD), 0.82, 0.7, 0.35, 0.5);
+    club.rotation.z = 0.1;
+    g.scale.setScalar(1.25);
+    return g;
+  }
+
+  function spider() {
+    const g = new THREE.Group();
+    const chitin = rimMat(0x1c161c, BLOOD, { metalness: 0.3, roughness: 0.5 });
+    P(g, sph(0.42, 10, 8), chitin, 0, 0.62, -0.35).scale.set(1, 0.85, 1.2);
+    P(g, sph(0.25, 10, 8), chitin, 0, 0.55, 0.18);
+    for (let k = 0; k < 6; k++) P(g, sph(0.03, 6, 4), glow(0xff2a1a, 4), -0.1 + (k % 3) * 0.1, 0.62 + Math.floor(k / 3) * 0.07, 0.4);
+    [-1, 1].forEach((s) => {
+      for (let k = 0; k < 4; k++) {
+        const z = 0.25 - k * 0.2;
+        const up = P(g, cyl(0.035, 0.03, 0.55, 5), chitin, s * 0.4, 0.75, z, 0, 0, s * 1.0);
+        const down = P(g, cyl(0.03, 0.02, 0.65, 5), chitin, s * 0.72, 0.38, z + (k - 1.5) * 0.05, 0, 0, -s * 0.35);
+        up.userData.leg = down.userData.leg = k;
+      }
+    });
+    P(g, new THREE.ConeGeometry(0.04, 0.14, 4), rimMat(0xd8d0c0, BLOOD), -0.07, 0.45, 0.42, Math.PI);
+    P(g, new THREE.ConeGeometry(0.04, 0.14, 4), rimMat(0xd8d0c0, BLOOD), 0.07, 0.45, 0.42, Math.PI);
+    g.scale.setScalar(1.15);
+    return g;
+  }
+
+  function ghost() {
+    const g = new THREE.Group();
+    const spirit = new THREE.MeshStandardMaterial({ color: 0x6a8aa8, emissive: 0x2a4a6a, emissiveIntensity: 1.2, transparent: true, opacity: 0.55, roughness: 0.4, flatShading: true, depthWrite: false });
+    const robeG = new THREE.ConeGeometry(0.5, 1.6, 12, 2, true);
+    const pos = robeG.attributes.position;
+    for (let i = 0; i < pos.count; i++) if (pos.getY(i) < -0.79) pos.setY(i, pos.getY(i) + ((i % 2) ? 0.25 : 0));
+    robeG.computeVertexNormals();
+    spirit.side = THREE.DoubleSide;
+    P(g, robeG, spirit, 0, 1.2, 0);
+    P(g, sph(0.24, 12, 10), spirit, 0, 1.95, 0);
+    [-0.08, 0.08].forEach((x) => P(g, sph(0.04, 6, 4), glow(0xc8f0ff, 5), x, 1.98, 0.2));
+    [-1, 1].forEach((s) => P(g, cyl(0.05, 0.08, 0.7, 6), spirit, s * 0.42, 1.45, 0.25, -0.9, 0, s * 0.3));
+    g.userData.float = true;
+    return g;
+  }
+
+  function cultist() {
+    const g = new THREE.Group();
+    const robeM = rimMat(0x2a0c12, BLOOD);
+    robe(g, robeM, 0.28, 0.55, 1.4, 0.7, 0.08);
+    P(g, cyl(0.27, 0.29, 0.5), robeM, 0, 1.25, 0);
+    [-1, 1].forEach((s) => P(g, cyl(0.09, 0.16, 0.6), robeM, s * 0.36, 1.12, 0.08, 0, 0, s * 0.3));
+    P(g, sph(0.23, 12, 10), rimMat(0x1a080c, BLOOD), 0, 1.62, -0.02).scale.set(1, 1.2, 1);
+    P(g, new THREE.ConeGeometry(0.18, 0.4, 8), rimMat(0x1a080c, BLOOD), 0, 1.95, -0.08, -0.35);
+    P(g, sph(0.14, 10, 8), new THREE.MeshBasicMaterial({ color: 0x020202 }), 0, 1.58, 0.1).scale.set(1, 1, 0.6);
+    [-0.05, 0.05].forEach((x) => P(g, sph(0.02, 6, 4), glow(0xff3030, 4), x, 1.6, 0.17));
+    P(g, new THREE.TorusGeometry(0.12, 0.02, 4, 16), glow(0xff2030, 2.5), 0, 1.15, 0.34);
+    P(g, new THREE.BoxGeometry(0.3, 0.38, 0.06), rimMat(0x3a2018, BLOOD), -0.44, 0.9, 0.22, 0, 0.4);
+    return g;
+  }
+
+  function dragon() {
+    const g = new THREE.Group();
+    const scale = rimMat(0x2a1210, BLOOD, { metalness: 0.3, roughness: 0.6 });
+    const belly = rimMat(0x4a2a18, BLOOD);
+    const body = P(g, new THREE.CapsuleGeometry(0.55, 1.4, 6, 12), scale, 0, 1.2, -0.2, Math.PI / 2);
+    body.scale.set(1, 1, 0.9);
+    P(g, new THREE.CapsuleGeometry(0.4, 1.0, 4, 10), belly, 0, 1.0, -0.1, Math.PI / 2).scale.set(0.9, 1, 0.8);
+    [[-0.4, 0.5], [0.4, 0.5], [-0.4, -0.8], [0.4, -0.8]].forEach(([x, z]) => {
+      P(g, cyl(0.17, 0.13, 0.8, 7), scale, x, 0.5, z);
+      P(g, new THREE.ConeGeometry(0.06, 0.2, 4), rimMat(0xd8d0c0, BLOOD), x, 0.06, z + 0.15, Math.PI / 2);
+    });
+    const neck = P(g, cyl(0.22, 0.32, 1.1, 8), scale, 0, 1.75, 0.75, 0.7);
+    neck.scale.set(1, 1, 0.9);
+    P(g, new THREE.BoxGeometry(0.45, 0.38, 0.7), scale, 0, 2.2, 1.25);
+    P(g, new THREE.BoxGeometry(0.35, 0.15, 0.5), belly, 0, 2.05, 1.5);
+    [-1, 1].forEach((s) => {
+      P(g, new THREE.ConeGeometry(0.07, 0.6, 6), rimMat(0xd8d0c0, BLOOD), s * 0.18, 2.55, 1.0, -0.8, 0, s * 0.3);
+      P(g, sph(0.05, 6, 4), glow(0xffb020, 5), s * 0.16, 2.3, 1.58);
+      // Flügel
+      const wingG = new THREE.BufferGeometry();
+      wingG.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, s * 2.2, 0.9, -0.4, s * 1.8, -0.5, -1.2, 0, 0, 0, s * 1.8, -0.5, -1.2, s * 0.6, -0.3, -1.4], 3));
+      wingG.computeVertexNormals();
+      const wing = P(g, wingG, rimMat(0x3a1410, BLOOD, { side: THREE.DoubleSide, rimStrength: 1.4 }), s * 0.4, 1.75, 0.1);
+      wing.userData.wing = s;
+    });
+    for (let k = 0; k < 6; k++) P(g, new THREE.ConeGeometry(0.08, 0.3, 4), rimMat(0x1a0a08, BLOOD), 0, 1.78 - k * 0.05, 0.4 - k * 0.32);
+    const tail = P(g, new THREE.ConeGeometry(0.28, 1.8, 7), scale, 0, 0.95, -1.75, -Math.PI / 2 + 0.25);
+    tail.scale.set(1, 1, 0.8);
+    g.scale.setScalar(1.5);
+    return g;
+  }
+
+  function lich() {
+    const g = new THREE.Group();
+    const robeM = rimMat(0x141820, 0x8ad8ff, { rimStrength: 1.1 });
+    robe(g, robeM, 0.34, 0.7, 1.6, 0.8, 0.25);
+    [-1, 1].forEach((s) => P(g, cyl(0.12, 0.22, 0.72), robeM, s * 0.46, 1.32, 0.06, 0, 0, s * 0.35));
+    P(g, cyl(0.34, 0.36, 0.5), rimMat(0x2a3040, 0x8ad8ff), 0, 1.55, 0);
+    [-1, 1].forEach((s) => P(g, sph(0.2, 8, 6), rimMat(0x3a4250, 0x8ad8ff, { metalness: 0.6 }), s * 0.42, 1.78, 0).scale.set(1, 0.7, 1));
+    P(g, sph(0.18, 10, 8), rimMat(0xd8d0c0, 0x8ad8ff, { rimStrength: 0.5 }), 0, 2.02, 0.05).scale.set(0.9, 1.05, 0.9);
+    [-0.06, 0.06].forEach((x) => {
+      P(g, sph(0.045, 6, 4), new THREE.MeshBasicMaterial({ color: 0x000000 }), x, 2.05, 0.18);
+      P(g, sph(0.024, 6, 4), glow(0x8ad8ff, 6), x, 2.05, 0.21);
+    });
+    P(g, cyl(0.2, 0.22, 0.08, 10), rimMat(0x8a7a54, 0x8ad8ff, { metalness: 0.8 }), 0, 2.2, 0.02);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      P(g, new THREE.ConeGeometry(0.035, 0.22, 4), rimMat(0x8a7a54, 0x8ad8ff, { metalness: 0.8 }), Math.cos(a) * 0.18, 2.34, Math.sin(a) * 0.18 + 0.02);
+    }
+    P(g, cyl(0.035, 0.045, 2.5, 6), rimMat(0x1a1a22, 0x8ad8ff), 0.68, 1.25, 0.15);
+    P(g, new THREE.OctahedronGeometry(0.2, 0), glow(0x6ac8ff, 4), 0.68, 2.6, 0.15).scale.set(1, 1.5, 1);
+    for (let k = 0; k < 3; k++) {
+      const s = P(g, sph(0.09, 8, 6), rimMat(0xd8d0c0, 0x8ad8ff, { rimStrength: 0.8 }), 0, 0, 0);
+      s.userData.orbit = k * 2.1;
+    }
+    g.scale.setScalar(1.3);
+    g.userData.float = true;
+    return g;
+  }
+
+  function villager() {
+    const g = new THREE.Group();
+    const cloth = rimMat(0x3a3028, 0xc8b8a0, { rimStrength: 0.8 });
+    [-0.11, 0.11].forEach((x) => P(g, cyl(0.07, 0.06, 0.6), rimMat(0x2a2018, 0xc8b8a0), x, 0.3, 0));
+    P(g, cyl(0.24, 0.32, 0.75), cloth, 0, 0.95, 0);
+    [-1, 1].forEach((s) => P(g, cyl(0.07, 0.06, 0.55), cloth, s * 0.32, 1.0, 0.05, 0, 0, s * 0.12));
+    P(g, sph(0.19, 10, 8), rimMat(0xc89a7a, 0xc8b8a0, { rimStrength: 0.6 }), 0, 1.5, 0);
+    P(g, cyl(0.22, 0.2, 0.1, 10), rimMat(0x5a4a30, 0xc8b8a0), 0, 1.66, 0);
+    return g;
+  }
+
+  function wagon() {
+    const g = new THREE.Group();
+    const wood = rimMat(0x4a3420, BONE);
+    P(g, new THREE.BoxGeometry(1.1, 0.5, 1.6), wood, 0, 0.75, 0);
+    [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => {
+      P(g, cyl(0.32, 0.32, 0.1, 12), rimMat(0x2a1e14, BONE), sx * 0.6, 0.35, sz * 0.55, 0, 0, Math.PI / 2);
+    }));
+    const cover = P(g, new THREE.CylinderGeometry(0.6, 0.6, 1.5, 12, 1, true, 0, Math.PI), rimMat(0x8a8070, BONE, { side: THREE.DoubleSide }), 0, 1.0, 0, Math.PI / 2, 0, 0);
+    cover.rotation.set(Math.PI / 2, 0, Math.PI / 2);
+    P(g, new THREE.BoxGeometry(0.06, 0.06, 0.9), wood, 0, 0.6, 1.2);
+    P(g, sph(0.08, 6, 4), glow(0xffb050, 3), 0.5, 1.3, 0.8);
+    return g;
+  }
+
+  const BUILDERS = { knight: aldric, archer: sera, mage: morwen, priest: elia, assassin, gunner, druid, wolf, skeleton, orc, goblin, warg, warchief, necromancer, troll, spider, ghost, cultist, dragon, lich, villager, wagon };
 
   RW.Models = {
     build(cls) { return (BUILDERS[cls] || skeleton)(); },
     // schwebende Totenköpfe des Nekromanten bewegen
     animate(group, time) {
+      if (group.userData.float) group.position.y = 0.2 + Math.sin(time * 1.6) * 0.1;
       group.traverse((c) => {
+        if (c.userData.wing) c.rotation.z = Math.sin(time * 2.2) * 0.25 * c.userData.wing;
         if (c.userData.orbit === undefined) return;
         const a = c.userData.orbit + time * 1.2;
         c.position.set(Math.cos(a) * 0.75, 2.2 + Math.sin(time * 2 + a) * 0.15, Math.sin(a) * 0.75);

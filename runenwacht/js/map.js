@@ -77,6 +77,8 @@
       this.group = new THREE.Group();
       this.objects = new Map();
       this.flickers = [];
+      this.hazards = new Map();
+      this.lavaMats = [];
       scene.add(this.group);
       this.setupFow();
       this.build();
@@ -90,7 +92,76 @@
     isExit(x, z) { return this.char(x, z) === 'x'; }
 
     toWorld(x, z, y) {
-      return new THREE.Vector3((x - (this.w - 1) / 2) * T, y || 0, (z - (this.h - 1) / 2) * T);
+      return new THREE.Vector3((x - (this.w - 1) / 2) * T, (y || 0) + this.heightAt(x, z), (z - (this.h - 1) / 2) * T);
+    }
+
+    heightAt(x, z) {
+      const t = this.inside(x, z) && RW.TILE_TYPES[this.tiles[z * this.w + x]];
+      return t && t.height ? RW.HILL_HEIGHT : 0;
+    }
+
+    // ---------- Feuer und Rauch auf Feldern ----------
+    hazard(x, z) { return this.hazards.get(z * this.w + x); }
+    isFire(x, z) { const h = this.hazard(x, z); return !!(h && h.fire > 0); }
+    isSmoke(x, z) { const h = this.hazard(x, z); return !!(h && h.smoke > 0); }
+
+    setFire(x, z, turns) {
+      if (!this.walkable(x, z) || this.char(x, z) === 'B') return;
+      const k = z * this.w + x;
+      const h = this.hazards.get(k) || {};
+      h.fire = Math.max(h.fire || 0, turns);
+      if (!h.fe && this.fx) h.fe = this.fx.fire(this.toWorld(x, z, 0.05), 0.55, true);
+      this.hazards.set(k, h);
+    }
+
+    setSmoke(x, z, turns) {
+      if (!this.inside(x, z)) return;
+      const k = z * this.w + x;
+      const h = this.hazards.get(k) || {};
+      h.smoke = Math.max(h.smoke || 0, turns);
+      if (!h.se && this.fx) h.se = this.fx.smoke(this.toWorld(x, z, 0.2));
+      this.hazards.set(k, h);
+    }
+
+    // Eine Runde vergeht
+    tickHazards() {
+      this.hazards.forEach((h, k) => {
+        if (h.fire > 0 && --h.fire === 0 && h.fe) { this.fx.removeEmitter(h.fe); h.fe = null; }
+        if (h.smoke > 0 && --h.smoke === 0 && h.se) { this.fx.removeEmitter(h.se); h.se = null; }
+        if (!h.fire && !h.smoke) this.hazards.delete(k);
+      });
+    }
+
+    // ---------- Artefakt ----------
+    addArtifact(x, z) {
+      const g = new THREE.Group();
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0),
+        new THREE.MeshStandardMaterial({ color: 0x80e0ff, emissive: 0x3aa0ff, emissiveIntensity: 1.6, roughness: 0.2, flatShading: true }));
+      crystal.position.y = 1.3;
+      crystal.scale.y = 1.6;
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 0.5, 8), mat(0x6a645c, { map: RW.Tex.stone() }));
+      base.position.y = 0.25;
+      g.add(crystal, base);
+      g.position.copy(this.toWorld(x, z));
+      this.group.add(g);
+      this.artifact = { g, crystal, x, z };
+      this.artifactLight = this.addLight(this.toWorld(x, z, 1.4), 0x60c0ff, 6, 10, true);
+    }
+
+    placeCrates(x, z) {
+      const key = z * this.w + x;
+      this.tiles[key] = 'k';
+      const obj = this.crates(this.toWorld(x, z));
+      this.group.add(obj);
+      this.objects.set(key, obj);
+    }
+
+    removeArtifact() {
+      if (!this.artifact) return;
+      this.group.remove(this.artifact.g);
+      this.artifactLight.intensity = 0;
+      this.flickers = this.flickers.filter((f) => f.l !== this.artifactLight);
+      this.artifact = null;
     }
 
     toTile(v) {
@@ -140,10 +211,21 @@
     }
 
     // ---------- Zerstörbare Deckung ----------
-    destroyTile(x, z) {
+    destroyTile(x, z, walls) {
       const t = this.type(x, z);
-      if (!t || !t.destroy) return false;
+      if (!t) return false;
       const key = z * this.w + x;
+      if (t.wall && walls) {
+        const old = this.objects.get(key);
+        if (old) this.group.remove(old);
+        this.tiles[key] = 'r';
+        const rb = this.rubble(this.toWorld(x, z));
+        this.group.add(rb);
+        this.objects.set(key, rb);
+        if (this.fx) { this.fx.burst('debris', this.toWorld(x, z)); this.fx.burst('dust', this.toWorld(x, z, 0.5)); }
+        return true;
+      }
+      if (!t.destroy) return false;
       const obj = this.objects.get(key);
       if (obj) {
         this.group.remove(obj);
@@ -187,10 +269,16 @@
           else if (kind === 'gravel') c.setHSL(th.dirt[0], th.dirt[1], th.dirt[2] + r() * 0.05);
           else if (kind === 'exit') c.setHSL(0.45, 0.3, 0.35);
           else if (ch === 'w') { c.setHSL(0.58, 0.35, 0.1); y = -0.45; }
+          else if (ch === 'l') { c.setHSL(0.03, 0.5, 0.08); y = -0.4; }
+          else if (ch === 'm') c.setHSL(th.grass[0] + 0.03, th.grass[1] * 0.6, th.grass[2] * 0.7);
+          else if (ch === '^') c.setHSL(th.grass[0] - 0.02, th.grass[1] * 0.8, th.grass[2] + 0.05 + r() * 0.02);
           else if (ch === '#' || ch === 'H' || ch === 'c') c.setHSL(th.dirt[0], 0.1, 0.25);
           else c.setHSL(th.grass[0] + (r() - 0.5) * 0.02, th.grass[1], th.grass[2] + (r() - 0.5) * 0.03);
           const p = this.toWorld(x, z);
-          m.makeTranslation(p.x, y, p.z);
+          if (ch === '^') {
+            const H = RW.HILL_HEIGHT;
+            m.makeScale(1, (H + 0.3) / 0.3, 1).setPosition(p.x, (H - 0.3) / 2, p.z);
+          } else m.makeTranslation(p.x, y, p.z);
           ground.setMatrixAt(i, m);
           ground.setColorAt(i, c);
           i++;
@@ -221,7 +309,19 @@
             wm.position.set(p.x, -0.12, p.z);
             wm.receiveShadow = true;
             this.group.add(wm);
-          } else if (ch === '#') obj = this.wall(p);
+          } else if (ch === 'l') {
+            const lm = new THREE.MeshBasicMaterial({ color: 0xff5a10, toneMapped: false });
+            this.lavaMats.push(lm);
+            const lv = new THREE.Mesh(waterGeo, lm);
+            lv.position.set(p.x, -0.2, p.z);
+            this.group.add(lv);
+            if (r() < 0.25) this.addLight(p.clone().setY(0.8), 0xff5a10, 3, 7, true);
+          } else if (ch === 'm') {
+            const pm = new THREE.Mesh(new THREE.CircleGeometry(0.5 + r() * 0.4, 9).rotateX(-Math.PI / 2), waterMat);
+            pm.position.set(p.x + (r() - 0.5) * 0.6, 0.02, p.z + (r() - 0.5) * 0.6);
+            this.group.add(pm);
+          } else if (ch === 'O') obj = this.obelisk(p);
+          else if (ch === '#') obj = this.wall(p);
           else if (ch === 'T') obj = this.tree(p, th.border === 'mixed' && r() < 0.45 ? 'broad' : 'pine');
           else if (ch === 'D') obj = this.deadTree(p);
           else if (ch === 'R') obj = this.rock(p);
@@ -585,6 +685,22 @@
       return shadowed(g);
     }
 
+    obelisk(p) {
+      const g = new THREE.Group();
+      const tex = RW.Tex.stone();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.6, 3.2, 4), mat(0x3a3640, { map: tex }));
+      body.position.y = 1.6;
+      body.rotation.y = Math.PI / 4;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.6, 4), mat(0x2a2630));
+      tip.position.y = 3.5;
+      tip.rotation.y = Math.PI / 4;
+      const glyph = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 1.2), new THREE.MeshBasicMaterial({ color: 0xc0181f, toneMapped: false, transparent: true, opacity: 0.8 }));
+      glyph.position.set(0, 1.8, 0.42);
+      g.add(body, tip, glyph);
+      g.position.set(p.x, p.y, p.z);
+      return shadowed(g);
+    }
+
     rubble(p) {
       const r = this.rand;
       const g = new THREE.Group();
@@ -835,6 +951,11 @@
         f.l.intensity = f.base * (0.8 + Math.sin(time * 9 + f.seed) * 0.08 + Math.sin(time * 23 + f.seed * 2) * 0.07 + Math.random() * 0.06);
       });
       if (this.exitMat) this.exitMat.opacity = 0.65 + Math.sin(time * 2) * 0.3;
+      this.lavaMats.forEach((lm) => lm.color.setHSL(0.04 + Math.sin(time * 0.8) * 0.01, 1, 0.42 + Math.sin(time * 1.7) * 0.05));
+      if (this.artifact) {
+        this.artifact.crystal.rotation.y = time;
+        this.artifact.crystal.position.y = 1.3 + Math.sin(time * 2) * 0.12;
+      }
       this.updateFow(dt);
     }
   };
