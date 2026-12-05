@@ -5,6 +5,8 @@ Du spielst ein weißes Fuchsmädchen mit Schweif und roter Schleife. Eigenes Spi
 
 **Stand: Schritt 1** – Bewegung, Wandsprung, Kunai werfen und teleportieren, ein Testlevel.
 
+Auflösung: 480×270 Pixel, skaliert auf den Bildschirm.
+
 ## Starten
 `index.html` öffnen (Doppelklick reicht). Für PlayGrid: Inhalt dieses Ordners als ZIP hochladen (`index.html` im Hauptordner).
 
@@ -30,7 +32,7 @@ Du spielst ein weißes Fuchsmädchen mit Schweif und roter Schleife. Eigenes Spi
 ## Aufbau
 - `js/core.js` Grundlagen und Pixel-Schrift
 - `js/input.js` Tastatur, Maus, Controller
-- `js/sprites.js` Fuchsmädchen (Pixel-Kopf/Körper, Posen für Arme/Beine, Schweif-Physik)
+- `js/sprites.js` Fuchsmädchen: wird aus Formen in 4-facher Auflösung gezeichnet und auf Pixel heruntergerechnet (Schattierung, farbige Umrisse), Posen per Gelenken, Schweif-Physik
 - `js/fx.js` Partikel, Nachbilder, Screenshake
 - `js/bg.js` Parallax-Hintergrund
 - `js/map.js` Testlevel als Text-Karte

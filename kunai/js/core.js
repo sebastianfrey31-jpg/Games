@@ -1,7 +1,7 @@
 'use strict';
 // Grundlagen: Konstanten, Hilfsfunktionen, Farben, Pixel-Schrift.
 window.G = {};
-G.W = 320; G.H = 180; G.T = 16;
+G.W = 480; G.H = 270; G.T = 16;
 
 G.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 G.lerp = (a, b, t) => a + (b - a) * t;

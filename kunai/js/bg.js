@@ -2,7 +2,7 @@
 // Parallax-Hintergrund: Nachthimmel, Mond, Berge, Pagoden, Bambus, Blütenblätter.
 (function () {
   const B = G.bg = {};
-  const LW = 480, LH = 280;
+  const LW = 480, LH = 340;
 
   function ridge(x, waves, base) {
     let y = base;
@@ -68,22 +68,22 @@
     const far = G.canvas(LW, LH);
     const wf = [[1, 0.3, 14], [3, 1.2, 9], [7, 2.1, 4], [13, 0.7, 2]];
     for (let x = 0; x < LW; x++) {
-      const h = ridge(x, wf, 118);
+      const h = ridge(x, wf, 160);
       far.x.fillStyle = '#1f1638'; far.x.fillRect(x, h, 1, LH - h);
       far.x.fillStyle = '#2c2050'; far.x.fillRect(x, h, 1, 2);
     }
-    const mist = far.x.createLinearGradient(0, 130, 0, 200);
+    const mist = far.x.createLinearGradient(0, 172, 0, 242);
     mist.addColorStop(0, 'rgba(80,40,90,0)'); mist.addColorStop(1, 'rgba(80,40,90,0.35)');
-    far.x.fillStyle = mist; far.x.fillRect(0, 130, LW, 70);
+    far.x.fillStyle = mist; far.x.fillRect(0, 172, LW, 70);
 
     // Mittlere Ebene mit Pagoden
     const mid = G.canvas(LW, LH);
     const wm = [[2, 2.0, 8], [5, 0.4, 5], [11, 1.3, 2]];
     const midCol = '#150f28';
-    for (let x = 0; x < LW; x++) { const h = ridge(x, wm, 160); mid.x.fillStyle = midCol; mid.x.fillRect(x, h, 1, LH - h); }
-    [[70, 4], [260, 3], [395, 5]].forEach(([cx, t]) => pagoda(mid.x, cx, ridge(cx, wm, 160) + 2, t, midCol));
+    for (let x = 0; x < LW; x++) { const h = ridge(x, wm, 205); mid.x.fillStyle = midCol; mid.x.fillRect(x, h, 1, LH - h); }
+    [[70, 4], [260, 3], [395, 5]].forEach(([cx, t]) => pagoda(mid.x, cx, ridge(cx, wm, 205) + 2, t, midCol));
     for (let i = 0; i < 40; i++) {
-      const cx = (r() * LW) | 0, by = ridge(cx, wm, 160), rr = 4 + ((r() * 5) | 0);
+      const cx = (r() * LW) | 0, by = ridge(cx, wm, 205), rr = 4 + ((r() * 5) | 0);
       for (let y = -rr; y <= rr; y++) for (let x = -rr; x <= rr; x++) if (x * x + y * y <= rr * rr) mid.x.fillRect((cx + x + LW) % LW, by + y - rr / 2, 1, 1);
     }
     // Kirschbäume
@@ -103,23 +103,23 @@
         }
       }
     };
-    [[150, 22], [330, 18], [455, 15]].forEach(([cx, sz]) => sakura(mid.x, cx, ridge(cx, wm, 160) + 4, sz, midCol, ['#3d1d3e', '#55264f', '#7a3466']));
+    [[150, 22], [330, 18], [455, 15]].forEach(([cx, sz]) => sakura(mid.x, cx, ridge(cx, wm, 205) + 4, sz, midCol, ['#3d1d3e', '#55264f', '#7a3466']));
 
     // Fenster mit Licht in den Pagoden
     mid.x.fillStyle = '#ff9f5a';
-    [[70, 4], [260, 3], [395, 5]].forEach(([cx, t]) => { const by = ridge(cx, wm, 160) + 2; for (let k = 0; k < t; k++) if (r() < 0.7) mid.x.fillRect(cx - 1, by - 6 - k * 12, 2, 2); });
+    [[70, 4], [260, 3], [395, 5]].forEach(([cx, t]) => { const by = ridge(cx, wm, 205) + 2; for (let k = 0; k < t; k++) if (r() < 0.7) mid.x.fillRect(cx - 1, by - 6 - k * 12, 2, 2); });
 
     // Nahe Ebene: Bambus und Torii
     const near = G.canvas(LW, LH);
     const nCol = '#0d0918';
     const wn = [[1, 1.0, 5], [4, 2.2, 3]];
-    for (let x = 0; x < LW; x++) { const h = ridge(x, wn, 205); near.x.fillStyle = nCol; near.x.fillRect(x, h, 1, LH - h); }
-    torii(near.x, 330, ridge(330, wn, 205) + 1, nCol);
-    [[90, 30], [420, 26]].forEach(([cx, sz]) => sakura(near.x, cx, ridge(cx, wn, 205) + 4, sz, nCol, ['#2b1330', '#3c1a3e', '#5a2550']));
+    for (let x = 0; x < LW; x++) { const h = ridge(x, wn, 250); near.x.fillStyle = nCol; near.x.fillRect(x, h, 1, LH - h); }
+    torii(near.x, 330, ridge(330, wn, 250) + 1, nCol);
+    [[90, 30], [420, 26]].forEach(([cx, sz]) => sakura(near.x, cx, ridge(cx, wn, 250) + 4, sz, nCol, ['#2b1330', '#3c1a3e', '#5a2550']));
     for (let i = 0; i < 26; i++) {
       const cx = (r() * LW) | 0;
       if (Math.abs(cx - 330) < 26) continue;
-      const top = 70 + ((r() * 110) | 0);
+      const top = 110 + ((r() * 120) | 0);
       near.x.fillStyle = nCol;
       near.x.fillRect(cx, top, 2, LH - top);
       for (let y = top + 8; y < LH; y += 11 + ((r() * 4) | 0)) near.x.fillRect(cx - 1, y, 4, 1);
@@ -149,7 +149,7 @@
       cloud(cx + 6, cy - 1, w * 0.7, h * 0.6, '#382a5c');
     }
     B.clouds = cl.c;
-    const fog = G.canvas(G.W, 90);
+    const fog = G.canvas(G.W, 120);
     const fg = fog.x.createLinearGradient(0, 0, 0, 90);
     fg.addColorStop(0, 'rgba(120,60,120,0)'); fg.addColorStop(0.7, 'rgba(110,55,115,0.22)'); fg.addColorStop(1, 'rgba(90,40,100,0.3)');
     fog.x.fillStyle = fg; fog.x.fillRect(0, 0, G.W, 90);
@@ -157,12 +157,12 @@
 
     // Blütenblätter im Wind
     B.petals = [];
-    for (let i = 0; i < 34; i++) B.petals.push({ x: r() * G.W, y: r() * G.H, vx: -8 - r() * 14, vy: 6 + r() * 10, p: r() * 6, z: 0.4 + r() * 0.8 });
+    for (let i = 0; i < 55; i++) B.petals.push({ x: r() * G.W, y: r() * G.H, vx: -8 - r() * 14, vy: 6 + r() * 10, p: r() * 6, z: 0.4 + r() * 0.8 });
     B.lastCam = null;
 
     // Vignette
     const v = G.canvas(G.W, G.H);
-    const vg = v.x.createRadialGradient(G.W / 2, G.H / 2, 60, G.W / 2, G.H / 2, 200);
+    const vg = v.x.createRadialGradient(G.W / 2, G.H / 2, 90, G.W / 2, G.H / 2, 300);
     vg.addColorStop(0, 'rgba(5,3,12,0)'); vg.addColorStop(1, 'rgba(5,3,12,0.6)');
     v.x.fillStyle = vg; v.x.fillRect(0, 0, G.W, G.H);
     B.vignette = v.c;
@@ -175,13 +175,13 @@
       ctx.fillStyle = '#ffffff'; ctx.fillRect(s.x, s.y, 1, 1);
     }
     ctx.globalAlpha = 1;
-    ctx.drawImage(B.moon, 222 - Math.round(cam.x * 0.02 % 40), Math.round(-6 - cam.y * 0.03));
+    ctx.drawImage(B.moon, 340 - Math.round(cam.x * 0.02 % 40), Math.round(-6 - cam.y * 0.03));
     const co = -Math.round((cam.x * 0.04 + t * 3) % 640);
     ctx.globalAlpha = 0.65;
     for (let x = co; x < G.W; x += 640) ctx.drawImage(B.clouds, x, Math.round(-cam.y * 0.04));
     ctx.globalAlpha = 1;
     for (const l of B.layers) {
-      if (l === B.layers[2]) ctx.drawImage(B.fog, 0, Math.round(150 - cam.y * 0.3));
+      if (l === B.layers[2]) ctx.drawImage(B.fog, 0, Math.round(200 - cam.y * 0.3));
       const ox = -Math.round((cam.x * l.f) % LW);
       const oy = Math.round(l.y - cam.y * l.fy);
       for (let x = ox; x < G.W; x += LW) ctx.drawImage(l.img, x, oy);

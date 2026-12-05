@@ -6,7 +6,7 @@
   const G_UP = 980, G_DOWN = 1250, MAX_FALL = 330, SLIDE = 55;
   const K_SPEED = 470, K_LIFE = 0.48;
 
-  const P = G.player = { w: 8, h: 20, tail: [], ribbon: [] };
+  const P = G.player = { w: 8, h: 26, tail: [], ribbon: [] };
   const K = G.kunai = { state: 'none' };
 
   P.spawn = function (x, y) {
@@ -23,7 +23,7 @@
   };
 
   P.cx = () => P.x + P.w / 2;
-  P.cy = () => P.y + 8;
+  P.cy = () => P.y + 10;
 
   function moveX(dx) {
     P.x += dx;
@@ -177,14 +177,14 @@
     lastFeet = { x: fx, y: fy };
     const f = P.drawFace(), run = P.anim === 'run' ? 1 : 0;
     const wag = Math.sin(G.game.t * (run ? 9 : 2.4)) * (run ? 0.6 : 0.35);
-    chain(P.tail, -f * 3, -8, (i) => ({ x: -f * 2.3 * i, y: 0.8 * i - (0.42 - run * 0.15) * i * i + wag * i * 0.4 }), 2.3, 0.16, 0.02, dx, dy);
-    chain(P.ribbon, -f * 5, -16 + (P.anim === 'run' ? -1 : 0), (i) => ({ x: -f * 1.2 * i, y: 1.1 * i }), 1.4, 0.06, 0.05, dx, dy);
+    chain(P.tail, -f * 4, -14, (i) => ({ x: -f * 3 * i, y: 1.0 * i - (0.5 - run * 0.22) * i * i + wag * i * 0.5 }), 3, 0.16, 0.02, dx, dy);
+    chain(P.ribbon, -f * 6, -28 + (P.anim === 'run' ? -1 : 0), (i) => ({ x: -f * 1.4 * i, y: 1.7 * i }), 1.9, 0.06, 0.05, dx, dy);
   }
   P.resetChains = () => { lastFeet = null; P.spawnChains(); };
   P.spawnChains = () => {
     const f = P.face;
-    P.tail.forEach((p, i) => { p.x = p.px = -f * (3 + 2.3 * i); p.y = p.py = -8; });
-    P.ribbon.forEach((p, i) => { p.x = p.px = -f * (5 + i); p.y = p.py = -16 + i; });
+    P.tail.forEach((p, i) => { p.x = p.px = -f * (4 + 3 * i); p.y = p.py = -14 + i - 0.5 * i * i; });
+    P.ribbon.forEach((p, i) => { p.x = p.px = -f * (6 + 1.4 * i); p.y = p.py = -28 + 1.7 * i; });
   };
 
   P.drawFace = () => (P.anim === 'wall' ? -P.wallDir : P.face);

@@ -14,7 +14,7 @@
     screen.width = Math.max(1, Math.floor(innerWidth * dpr));
     screen.height = Math.max(1, Math.floor(innerHeight * dpr));
     let s = Math.min(screen.width / G.W, screen.height / G.H);
-    if (s >= 2) s = Math.floor(s);
+    if (s >= 2 && Math.floor(s) / s > 0.85) s = Math.floor(s);
     view.s = s;
     view.ox = Math.floor((screen.width - G.W * s) / 2);
     view.oy = Math.floor((screen.height - G.H * s) / 2);
@@ -171,43 +171,45 @@
     ctx.fillStyle = 'rgba(5,3,12,0.35)'; ctx.fillRect(0, 0, G.W, G.H);
     const bob = Math.round(Math.sin(game.t * 2) * 1);
     const wag = Math.sin(game.t * 2.4) * 0.35;
-    const tail = [0, 1, 2, 3, 4, 5].map((i) => ({ x: -3 - 2.3 * i, y: -8 + 0.8 * i - 0.42 * i * i + wag * i * 0.4 }));
-    const ribbon = [0, 1, 2, 3].map((i) => ({ x: -5 - 1.2 * i, y: -16 + 1.1 * i + Math.sin(game.t * 3 + i) * 0.4 }));
+    const tail = [0, 1, 2, 3, 4, 5].map((i) => ({ x: -4 - 3 * i, y: -14 + 1.0 * i - 0.5 * i * i + wag * i * 0.5 }));
+    const ribbon = [0, 1, 2, 3].map((i) => ({ x: -6 - 1.4 * i, y: -28 + 1.7 * i + Math.sin(game.t * 3 + i) * 0.5 }));
     const fox = G.foxCanvas(1, G.foxPose('idle', game.t), { tail, ribbon, blink: (game.t % 3.5) > 3.35 });
     ctx.fillStyle = 'rgba(255,90,110,0.08)';
-    ctx.beginPath(); ctx.arc(52, 96, 40, 0, Math.PI * 2); ctx.fill();
-    ctx.drawImage(fox, 52 - G.foxCanvas.OX * 2, 128 - G.foxCanvas.OY * 2 + bob, fox.width * 2, fox.height * 2);
-    G.text(ctx, 'KUNAI', G.W / 2 + 20, 44 + bob, C.red, { scale: 5, align: 'center', shadow: '#2a0610' });
-    ctx.fillStyle = C.red; ctx.fillRect(G.W / 2 - 30, 76, 100, 1);
-    G.text(ctx, 'WORKING TITLE  -  PROTOTYPE', G.W / 2 + 20, 82, C.uiDim, { align: 'center' });
-    if (Math.floor(game.t * 2) % 2 === 0) G.text(ctx, 'CLICK OR PRESS ANY KEY', G.W / 2 + 20, 108, C.paper, { align: 'center' });
-    G.text(ctx, 'A/D MOVE   SPACE JUMP   MOUSE AIM', G.W / 2, 140, C.ui, { align: 'center' });
-    G.text(ctx, 'LMB / J THROW KUNAI   RMB / K / SHIFT TELEPORT', G.W / 2, 150, C.ui, { align: 'center' });
-    G.text(ctx, 'R RESTART AT CHECKPOINT   ESC PAUSE', G.W / 2, 160, C.uiDim, { align: 'center' });
+    ctx.beginPath(); ctx.arc(100, 140, 62, 0, Math.PI * 2); ctx.fill();
+    ctx.drawImage(fox, 100 - G.foxCanvas.OX * 3, 200 - G.foxCanvas.OY * 3 + bob, fox.width * 3, fox.height * 3);
+    G.text(ctx, 'KUNAI', G.W / 2 + 60, 70 + bob, C.red, { scale: 7, align: 'center', shadow: '#2a0610' });
+    ctx.fillStyle = C.red; ctx.fillRect(G.W / 2 - 10, 116, 140, 1);
+    G.text(ctx, 'WORKING TITLE  -  PROTOTYPE', G.W / 2 + 60, 123, C.uiDim, { align: 'center' });
+    if (Math.floor(game.t * 2) % 2 === 0) G.text(ctx, 'CLICK OR PRESS ANY KEY', G.W / 2 + 60, 152, C.paper, { align: 'center' });
+    G.text(ctx, 'A/D MOVE   SPACE JUMP   MOUSE AIM', G.W / 2 + 60, 200, C.ui, { align: 'center' });
+    G.text(ctx, 'LMB / J THROW KUNAI   RMB / K / SHIFT TELEPORT', G.W / 2 + 60, 211, C.ui, { align: 'center' });
+    G.text(ctx, 'R RESTART AT CHECKPOINT   ESC PAUSE', G.W / 2 + 60, 222, C.uiDim, { align: 'center' });
   }
 
   function drawPause() {
     ctx.fillStyle = 'rgba(5,3,12,0.55)'; ctx.fillRect(0, 0, G.W, G.H);
-    panel(60, 36, 200, 108);
-    G.text(ctx, 'PAUSED', G.W / 2, 44, C.red, { scale: 2, align: 'center' });
+    const px = G.W / 2 - 100, py = G.H / 2 - 54;
+    panel(px, py, 200, 108);
+    G.text(ctx, 'PAUSED', G.W / 2, py + 8, C.red, { scale: 2, align: 'center' });
     const rows = [
       ['MOVE', 'A / D   LEFT STICK'], ['JUMP', 'SPACE   A'], ['AIM', 'MOUSE   RIGHT STICK   WASD'],
       ['THROW', 'LMB   J   X / RT'], ['TELEPORT', 'RMB   K   SHIFT   B / RB'], ['DROP', 'S + SPACE'], ['RESTART', 'R   Y'],
     ];
-    rows.forEach(([a, b], i) => { G.text(ctx, a, 72, 64 + i * 9, C.gold); G.text(ctx, b, 120, 64 + i * 9, C.ui); });
-    G.text(ctx, 'ESC TO CONTINUE', G.W / 2, 132, C.uiDim, { align: 'center' });
+    rows.forEach(([a, b], i) => { G.text(ctx, a, px + 12, py + 28 + i * 9, C.gold); G.text(ctx, b, px + 60, py + 28 + i * 9, C.ui); });
+    G.text(ctx, 'ESC TO CONTINUE', G.W / 2, py + 96, C.uiDim, { align: 'center' });
   }
 
   function drawClear() {
     const a = Math.min(1, game.clearT * 2);
     ctx.globalAlpha = a;
     ctx.fillStyle = 'rgba(5,3,12,0.6)'; ctx.fillRect(0, 0, G.W, G.H);
-    panel(70, 48, 180, 84);
-    G.text(ctx, 'STAGE CLEAR', G.W / 2, 58, C.red, { scale: 2, align: 'center', shadow: '#2a0610' });
-    G.text(ctx, 'TIME    ' + fmtTime(game.time), G.W / 2, 82, C.paper, { align: 'center' });
-    G.text(ctx, 'DEATHS  ' + game.deaths, G.W / 2, 92, C.paper, { align: 'center' });
-    if (game.best !== null) G.text(ctx, 'BEST    ' + fmtTime(game.best), G.W / 2, 102, C.gold, { align: 'center' });
-    if (game.clearT > 0.8 && Math.floor(game.t * 2) % 2 === 0) G.text(ctx, 'PRESS R OR CLICK TO PLAY AGAIN', G.W / 2, 118, C.uiDim, { align: 'center' });
+    const py = G.H / 2 - 42;
+    panel(G.W / 2 - 90, py, 180, 84);
+    G.text(ctx, 'STAGE CLEAR', G.W / 2, py + 10, C.red, { scale: 2, align: 'center', shadow: '#2a0610' });
+    G.text(ctx, 'TIME    ' + fmtTime(game.time), G.W / 2, py + 34, C.paper, { align: 'center' });
+    G.text(ctx, 'DEATHS  ' + game.deaths, G.W / 2, py + 44, C.paper, { align: 'center' });
+    if (game.best !== null) G.text(ctx, 'BEST    ' + fmtTime(game.best), G.W / 2, py + 54, C.gold, { align: 'center' });
+    if (game.clearT > 0.8 && Math.floor(game.t * 2) % 2 === 0) G.text(ctx, 'PRESS R OR CLICK TO PLAY AGAIN', G.W / 2, py + 70, C.uiDim, { align: 'center' });
     ctx.globalAlpha = 1;
   }
 

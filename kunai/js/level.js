@@ -211,7 +211,7 @@
       if (e.type !== 'sign' || e.near <= 0.01) continue;
       const w = Math.max(...e.lines.map((s) => G.textW(s))) + 10;
       const h = e.lines.length * 8 + 6;
-      const bx = Math.round(e.x - w / 2), by = Math.round(e.y - 22 - h - (1 - e.near) * 4);
+      const bx = Math.round(e.x - w / 2), by = Math.round(e.y - 50 - h - (1 - e.near) * 4);
       ctx.globalAlpha = e.near;
       ctx.fillStyle = 'rgba(8,6,16,0.88)'; ctx.fillRect(bx, by, w, h);
       ctx.fillStyle = C.red; ctx.fillRect(bx, by, w, 1); ctx.fillRect(bx, by + h - 1, w, 1);
