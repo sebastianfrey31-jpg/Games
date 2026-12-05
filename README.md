@@ -12,3 +12,4 @@ Eigene Browser-Spiele (HTML5/WebGL). Alle Spiele halten sich an die Upload-Regel
 | Spiel | Ordner | Stand |
 | --- | --- | --- |
 | Runenwacht – rundenbasierte Fantasy-Taktik in 3D | [`runenwacht/`](runenwacht/) | 5 Missionen, Truppe mit Rängen, KI, Fähigkeiten, Menü, Sound |
+| Kunai (Arbeitstitel) – schneller 2D-Pixel-Plattformer mit Kunai-Teleport | [`kunai/`](kunai/) | Schritt 1: Bewegung, Wandsprung, Kunai-Teleport, Testlevel |
