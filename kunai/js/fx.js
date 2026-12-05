@@ -50,7 +50,7 @@
 
   F.drawGhosts = function (ctx) {
     for (const g of F.ghosts) {
-      ctx.globalAlpha = (g.life / g.max) * 0.7;
+      ctx.globalAlpha = (g.life / g.max) * 0.45;
       if (g.flip) {
         ctx.save(); ctx.translate(Math.round(g.x) + g.img.width, Math.round(g.y)); ctx.scale(-1, 1);
         ctx.drawImage(g.img, 0, 0); ctx.restore();

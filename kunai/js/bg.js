@@ -86,6 +86,25 @@
       const cx = (r() * LW) | 0, by = ridge(cx, wm, 160), rr = 4 + ((r() * 5) | 0);
       for (let y = -rr; y <= rr; y++) for (let x = -rr; x <= rr; x++) if (x * x + y * y <= rr * rr) mid.x.fillRect((cx + x + LW) % LW, by + y - rr / 2, 1, 1);
     }
+    // Kirschbäume
+    const sakura = (ctx, cx, by, size, trunk, cols) => {
+      ctx.fillStyle = trunk;
+      for (let y = 0; y < size * 1.4; y++) ctx.fillRect(Math.round(cx + Math.sin(y / 6) * 2), by - y, 2 + (y < 6 ? 1 : 0), 1);
+      const top = by - size * 1.4;
+      for (let k = 0; k < 3; k++) {
+        const dir = k === 0 ? -1 : k === 1 ? 1 : 0;
+        for (let j = 0; j < size * 0.7; j++) ctx.fillRect(Math.round(cx + dir * j), Math.round(top + 4 - j * (dir ? 0.45 : 1)), 1, 1);
+      }
+      for (let n = 0; n < 9; n++) {
+        const bx = cx + (r() - 0.5) * size * 1.6, byy = top - size * 0.1 + (r() - 0.5) * size * 0.7, rr = size * (0.28 + r() * 0.2);
+        for (let y = -rr; y <= rr; y++) for (let x = -rr; x <= rr; x++) if (x * x + y * y * 1.6 <= rr * rr) {
+          ctx.fillStyle = (y < -rr * 0.3 && r() < 0.5) ? cols[1] : (r() < 0.06 ? cols[2] : cols[0]);
+          ctx.fillRect(Math.round(bx + x + LW) % LW, Math.round(byy + y), 1, 1);
+        }
+      }
+    };
+    [[150, 22], [330, 18], [455, 15]].forEach(([cx, sz]) => sakura(mid.x, cx, ridge(cx, wm, 160) + 4, sz, midCol, ['#3d1d3e', '#55264f', '#7a3466']));
+
     // Fenster mit Licht in den Pagoden
     mid.x.fillStyle = '#ff9f5a';
     [[70, 4], [260, 3], [395, 5]].forEach(([cx, t]) => { const by = ridge(cx, wm, 160) + 2; for (let k = 0; k < t; k++) if (r() < 0.7) mid.x.fillRect(cx - 1, by - 6 - k * 12, 2, 2); });
@@ -96,6 +115,7 @@
     const wn = [[1, 1.0, 5], [4, 2.2, 3]];
     for (let x = 0; x < LW; x++) { const h = ridge(x, wn, 205); near.x.fillStyle = nCol; near.x.fillRect(x, h, 1, LH - h); }
     torii(near.x, 330, ridge(330, wn, 205) + 1, nCol);
+    [[90, 30], [420, 26]].forEach(([cx, sz]) => sakura(near.x, cx, ridge(cx, wn, 205) + 4, sz, nCol, ['#2b1330', '#3c1a3e', '#5a2550']));
     for (let i = 0; i < 26; i++) {
       const cx = (r() * LW) | 0;
       if (Math.abs(cx - 330) < 26) continue;
@@ -113,6 +133,27 @@
       { img: mid.c, f: 0.2, y: 0, fy: 0.2 },
       { img: near.c, f: 0.4, y: 0, fy: 0.42 },
     ];
+
+    // Wolkenbänder
+    const cl = G.canvas(640, 70);
+    const cloud = (cx, cy, w, h, col) => {
+      cl.x.fillStyle = col;
+      for (let y = -h; y <= h; y++) for (let x = -w; x <= w; x++) {
+        const d = (x * x) / (w * w) + (y * y) / (h * h);
+        if (d <= 1 && !(y > h * 0.4 && r() < 0.5)) cl.x.fillRect((cx + x + 640) % 640, cy + y, 1, 1);
+      }
+    };
+    for (let i = 0; i < 9; i++) {
+      const cx = (r() * 640) | 0, cy = 20 + ((r() * 34) | 0), w = 30 + ((r() * 50) | 0), h = 3 + ((r() * 4) | 0);
+      cloud(cx, cy, w, h, '#2b1f48');
+      cloud(cx + 6, cy - 1, w * 0.7, h * 0.6, '#382a5c');
+    }
+    B.clouds = cl.c;
+    const fog = G.canvas(G.W, 90);
+    const fg = fog.x.createLinearGradient(0, 0, 0, 90);
+    fg.addColorStop(0, 'rgba(120,60,120,0)'); fg.addColorStop(0.7, 'rgba(110,55,115,0.22)'); fg.addColorStop(1, 'rgba(90,40,100,0.3)');
+    fog.x.fillStyle = fg; fog.x.fillRect(0, 0, G.W, 90);
+    B.fog = fog.c;
 
     // Blütenblätter im Wind
     B.petals = [];
@@ -135,7 +176,12 @@
     }
     ctx.globalAlpha = 1;
     ctx.drawImage(B.moon, 222 - Math.round(cam.x * 0.02 % 40), Math.round(-6 - cam.y * 0.03));
+    const co = -Math.round((cam.x * 0.04 + t * 3) % 640);
+    ctx.globalAlpha = 0.65;
+    for (let x = co; x < G.W; x += 640) ctx.drawImage(B.clouds, x, Math.round(-cam.y * 0.04));
+    ctx.globalAlpha = 1;
     for (const l of B.layers) {
+      if (l === B.layers[2]) ctx.drawImage(B.fog, 0, Math.round(150 - cam.y * 0.3));
       const ox = -Math.round((cam.x * l.f) % LW);
       const oy = Math.round(l.y - cam.y * l.fy);
       for (let x = ox; x < G.W; x += LW) ctx.drawImage(l.img, x, oy);

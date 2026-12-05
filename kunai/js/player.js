@@ -6,7 +6,7 @@
   const G_UP = 980, G_DOWN = 1250, MAX_FALL = 330, SLIDE = 55;
   const K_SPEED = 470, K_LIFE = 0.48;
 
-  const P = G.player = { w: 8, h: 13, scarf: [] };
+  const P = G.player = { w: 8, h: 20, tail: [], ribbon: [] };
   const K = G.kunai = { state: 'none' };
 
   P.spawn = function (x, y) {
@@ -14,13 +14,16 @@
       x, y, vx: 0, vy: 0, face: 1, onGround: false, coyote: 0, buffer: 0, wallDir: 0, wallLock: 0,
       hover: 0, drop: 0, throwCd: 0, jumping: false, dead: false, deadT: 0, anim: 'idle', animT: 0, sliding: false,
     });
-    P.scarf = [];
-    for (let i = 0; i < 7; i++) P.scarf.push({ x: x + 1 - i * 2, y: y + 4, px: x + 1 - i * 2, py: y + 4 });
+    P.throwT = 0; P.aimX = 1; P.aimY = 0; P.blinkT = 2;
+    P.tail = []; P.ribbon = [];
+    for (let i = 0; i < 6; i++) P.tail.push({ x: -3 - i * 2.3, y: -8, px: -3 - i * 2.3, py: -8 });
+    for (let i = 0; i < 4; i++) P.ribbon.push({ x: -5 - i, y: -16 + i, px: -5 - i, py: -16 + i });
+    P.resetChains();
     K.state = 'none';
   };
 
   P.cx = () => P.x + P.w / 2;
-  P.cy = () => P.y + 5;
+  P.cy = () => P.y + 8;
 
   function moveX(dx) {
     P.x += dx;
@@ -57,7 +60,7 @@
   P.die = function () {
     if (P.dead) return;
     P.dead = true; P.deadT = 0.75; K.state = 'none';
-    F.burst(P.cx(), P.y + 7, 26, ['#d8283a', '#ff5a64', '#7a1426', '#262c4e'], 160, { g: 400, drag: 1.5, life: 0.7, size: 1 });
+    F.burst(P.cx(), P.y + 7, 26, ['#d8283a', '#ff5a64', '#f4eef6', '#43397a'], 160, { g: 400, drag: 1.5, life: 0.7, size: 1 });
     F.burst(P.cx(), P.y + 7, 10, ['#d8283a', '#ff5a64'], 90, { g: 300, life: 0.9, size: 2 });
     F.shake(4); F.hitstop(0.08); F.flashOn(0.35, '#ff2a40');
     G.game.deaths++;
@@ -71,7 +74,8 @@
     P.buffer = I.pressed('jump') ? 0.12 : Math.max(0, P.buffer - dt);
     P.coyote = P.onGround ? 0.09 : Math.max(0, P.coyote - dt);
     P.wallLock = Math.max(0, P.wallLock - dt); P.hover = Math.max(0, P.hover - dt);
-    P.drop = Math.max(0, P.drop - dt); P.throwCd = Math.max(0, P.throwCd - dt);
+    P.drop = Math.max(0, P.drop - dt); P.throwCd = Math.max(0, P.throwCd - dt); P.throwT = Math.max(0, P.throwT - dt);
+    P.blinkT -= dt; if (P.blinkT < -0.12) P.blinkT = 2 + Math.random() * 3;
 
     // Laufen
     if (P.wallLock <= 0) {
@@ -132,7 +136,7 @@
     if (I.pressed('throw') && P.throwCd <= 0) {
       const d = I.aim(P.cx(), P.cy(), P.face, G.cam);
       K.throw(P.cx(), P.cy(), d.x, d.y);
-      P.throwCd = 0.12;
+      P.throwCd = 0.12; P.throwT = 0.18; P.aimX = d.x; P.aimY = d.y;
       if (Math.abs(d.x) > 0.2) P.face = Math.sign(d.x);
     }
     if (I.pressed('tele')) K.teleport();
@@ -145,51 +149,56 @@
       if (Math.random() < 0.6) F.p(P.cx() - P.face * 3, P.y + P.h - 1, -P.face * 15, -8, 0.25, '#463d5c', { g: 30 });
     }
 
-    updateScarf(dt);
+    updateChains(dt);
   };
 
-  function updateScarf(dt) {
-    const s = P.scarf, dir = P.anim === 'wall' ? P.wallDir : P.face;
-    s[0].x = P.cx() - dir * 3; s[0].y = P.y + 4 + (P.anim === 'idle' && Math.floor(P.animT * 2) % 2 ? 1 : 0);
-    for (let i = 1; i < s.length; i++) {
-      const p = s[i];
-      const vx = (p.x - p.px) * 0.86, vy = (p.y - p.py) * 0.86;
+  // Schweif und Schleifenbänder (Punkte relativ zu den Füßen, Physik in Weltkoordinaten)
+  let lastFeet = null;
+  function chain(pts, ax, ay, rest, seg, k, grav, dx, dy) {
+    pts[0].x = ax; pts[0].y = ay; pts[0].px = ax; pts[0].py = ay;
+    for (let i = 1; i < pts.length; i++) {
+      const p = pts[i];
+      p.x -= dx; p.y -= dy; p.px -= dx; p.py -= dy;
+      const vx = (p.x - p.px) * 0.82, vy = (p.y - p.py) * 0.82;
       p.px = p.x; p.py = p.y;
-      p.x += vx - dir * 0.04 + Math.sin(G.game.t * 6 + i) * 0.03;
-      p.y += vy + 0.06;
+      const r = rest(i);
+      p.x += vx + (ax + r.x - p.x) * k;
+      p.y += vy + (ay + r.y - p.y) * k + grav;
     }
-    for (let it = 0; it < 3; it++) for (let i = 1; i < s.length; i++) {
-      const a = s[i - 1], b = s[i];
-      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.001, want = 1.8;
-      b.x = a.x + dx / d * want; b.y = a.y + dy / d * want;
+    for (let it = 0; it < 3; it++) for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      const ddx = b.x - a.x, ddy = b.y - a.y, d = Math.hypot(ddx, ddy) || 0.001;
+      b.x = a.x + ddx / d * seg; b.y = a.y + ddy / d * seg;
     }
   }
-
-  P.frame = function () {
-    const set = G.sprites.player[P.anim];
-    const speed = P.anim === 'run' ? 12 : 2;
-    return set[Math.floor(P.animT * speed) % set.length];
+  function updateChains() {
+    const fx = P.cx(), fy = P.y + P.h;
+    const dx = lastFeet ? fx - lastFeet.x : 0, dy = lastFeet ? fy - lastFeet.y : 0;
+    lastFeet = { x: fx, y: fy };
+    const f = P.drawFace(), run = P.anim === 'run' ? 1 : 0;
+    const wag = Math.sin(G.game.t * (run ? 9 : 2.4)) * (run ? 0.6 : 0.35);
+    chain(P.tail, -f * 3, -8, (i) => ({ x: -f * 2.3 * i, y: 0.8 * i - (0.42 - run * 0.15) * i * i + wag * i * 0.4 }), 2.3, 0.16, 0.02, dx, dy);
+    chain(P.ribbon, -f * 5, -16 + (P.anim === 'run' ? -1 : 0), (i) => ({ x: -f * 1.2 * i, y: 1.1 * i }), 1.4, 0.06, 0.05, dx, dy);
+  }
+  P.resetChains = () => { lastFeet = null; P.spawnChains(); };
+  P.spawnChains = () => {
+    const f = P.face;
+    P.tail.forEach((p, i) => { p.x = p.px = -f * (3 + 2.3 * i); p.y = p.py = -8; });
+    P.ribbon.forEach((p, i) => { p.x = p.px = -f * (5 + i); p.y = p.py = -16 + i; });
   };
-  P.drawPos = () => ({ x: Math.round(P.x + P.w / 2 - G.sprites.FW / 2), y: Math.round(P.y + P.h - G.sprites.FH) });
-  P.flip = () => (P.anim === 'wall' ? -P.wallDir : P.face) < 0;
+
+  P.drawFace = () => (P.anim === 'wall' ? -P.wallDir : P.face);
+  P.pose = () => G.foxPose(P.anim, P.animT, { throwT: P.throwT, aimX: P.aimX * P.drawFace(), aimY: P.aimY });
+  P.chainOpts = () => ({ tail: P.tail, ribbon: P.ribbon, blink: P.blinkT < 0 });
+  P.snapshot = (tint) => G.foxCanvas(P.drawFace(), P.pose(), P.chainOpts(), tint);
 
   P.draw = function (ctx) {
     if (P.dead) return;
-    // Stirnband-Schal
-    const s = P.scarf;
-    for (let i = 1; i < s.length; i++) {
-      ctx.fillStyle = i < 3 ? '#d8283a' : i < 5 ? '#b81f32' : '#8a1828';
-      const steps = 3;
-      for (let k = 0; k < steps; k++) {
-        const x = G.lerp(s[i - 1].x, s[i].x, k / steps), y = G.lerp(s[i - 1].y, s[i].y, k / steps);
-        ctx.fillRect(Math.round(x), Math.round(y), 1, i < 4 ? 2 : 1);
-      }
-    }
-    const fr = P.frame(), p = P.drawPos();
-    const img = P.hover > 0.12 ? fr.white : fr.img;
-    if (P.flip()) {
-      ctx.save(); ctx.translate(p.x + G.sprites.FW, p.y); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0); ctx.restore();
-    } else ctx.drawImage(img, p.x, p.y);
+    const ox = Math.round(P.cx()), oy = Math.round(P.y + P.h);
+    if (P.hover > 0.1) {
+      const c = P.snapshot('#fff6e6');
+      ctx.drawImage(c, ox - G.foxCanvas.OX, oy - G.foxCanvas.OY);
+    } else G.drawFox(ctx, ox, oy, P.drawFace(), P.pose(), P.chainOpts());
   };
 
   // ---------- Kunai ----------
@@ -241,7 +250,7 @@
 
   K.teleport = function () {
     if (K.state !== 'fly' && K.state !== 'stuck') return false;
-    const fromX = P.x, fromY = P.y, fr = P.frame(), flip = P.flip(), dp = P.drawPos();
+    const fromX = P.x, fromY = P.y, ghostImg = P.snapshot('#ff4757');
     let spot = null;
     if (K.state === 'stuck') {
       const top = K.hitTy * T;
@@ -262,7 +271,7 @@
     const n = 6;
     for (let i = 0; i < n; i++) {
       const t = i / n;
-      F.ghost(fr.red, dp.x + (spot.x - fromX) * t, dp.y + (spot.y - fromY) * t, flip, 0.12 + t * 0.2);
+      F.ghost(ghostImg, Math.round(fromX + P.w / 2 + (spot.x - fromX) * t) - G.foxCanvas.OX, Math.round(fromY + P.h + (spot.y - fromY) * t) - G.foxCanvas.OY, false, 0.12 + t * 0.2);
     }
     const ax = fromX + P.w / 2, ay = fromY + 6, bx = spot.x + P.w / 2, by = spot.y + 6;
     const len = Math.hypot(bx - ax, by - ay);
@@ -278,7 +287,7 @@
     if (flying) { P.vx = K.dx * 195; P.vy = K.dy * 195; if (P.vy > 0) P.vy *= 0.6; P.hover = 0.05; }
     else { P.vx = 0; P.vy = 0; P.hover = 0.2; }
     if (Math.abs(K.dx) > 0.2) P.face = Math.sign(K.dx);
-    for (const s of P.scarf) { s.x = s.px = P.cx(); s.y = s.py = P.y + 4; }
+    P.resetChains();
     K.state = 'none';
     P.throwCd = 0.05;
     F.hitstop(0.035); F.shake(2); F.flashOn(0.12, '#ffffff');

@@ -21,7 +21,7 @@
       for (let x = 0; x < L.w; x++) {
         let ch = rows[y][x] || ' ';
         const px = x * T + 8, by = (y + 1) * T;
-        if (ch === 'P') L.start = { x: x * T + 4, y: by - 13 };
+        if (ch === 'P') L.start = { x: x * T + 4, by };
         else if (ch === 'C') L.ents.push({ type: 'check', x: px, y: by, on: false, t: 0 });
         else if (ch === 'S') signs.push({ type: 'sign', x: px, y: by, near: 0 });
         else if (ch === 'L') L.ents.push({ type: 'lantern', x: px, y: by, ph: Math.random() * 6 });
@@ -59,6 +59,19 @@
 
   // ---------- Kacheln vorab zeichnen ----------
   function buildTiles() {
+    // Abstand jeder Steinkachel zur nächsten Luft (für Tiefenschatten)
+    L.depth = L.grid.map((row) => row.map((c) => (c === '#' ? 99 : 0)));
+    for (let pass = 0; pass < 5; pass++) for (let y = 0; y < L.h; y++) for (let x2 = 0; x2 < L.w; x2++) {
+      if (L.depth[y][x2] === 0) continue;
+      let m = 99;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const yy = y + dy, xx = x2 + dx;
+        if (yy < 0) continue;
+        const v = (xx < 0 || xx >= L.w) ? 99 : yy >= L.h ? 99 : L.depth[yy][xx];
+        m = Math.min(m, v);
+      }
+      L.depth[y][x2] = Math.min(L.depth[y][x2], m + 1);
+    }
     const k = G.canvas(L.pw, L.ph), x = k.x, r = G.rng(99);
     for (let ty = 0; ty < L.h; ty++) for (let tx = 0; tx < L.w; tx++) {
       const ch = L.grid[ty][tx], px = tx * T, py = ty * T;
@@ -76,16 +89,43 @@
         }
         const up = ty > 0 && !L.solid(tx, ty - 1), dn = ty < L.h - 1 && !L.solid(tx, ty + 1);
         const lf = !L.solid(tx - 1, ty), rt = !L.solid(tx + 1, ty);
+        // Tiefe: je weiter von Luft entfernt, desto dunkler
+        const dd = L.depth[ty][tx];
+        if (dd >= 2) { x.fillStyle = 'rgba(8,6,16,' + [0, 0, 0.16, 0.3, 0.42][Math.min(4, dd)] + ')'; x.fillRect(px, py, T, T); }
         if (lf) { x.fillStyle = C.edge; x.fillRect(px, py, 1, T); x.fillStyle = C.stoneHi; x.fillRect(px + 1, py, 1, T); }
         if (rt) { x.fillStyle = C.edge; x.fillRect(px + T - 1, py, 1, T); }
-        if (dn) { x.fillStyle = C.edge; x.fillRect(px, py + T - 2, T, 2); }
+        if (dn) {
+          x.fillStyle = C.edge; x.fillRect(px, py + T - 2, T, 2);
+          // Heilige Seile mit Papierstreifen unter Decken
+          if (ty > 0 && L.solid(tx, ty - 1)) {
+            x.fillStyle = '#8c7a58';
+            for (let i = 0; i < T; i++) { const yy = py + T + Math.round(Math.sin((tx * T + i) / 9) * 1 + 1); x.fillRect(px + i, yy, 1, 2); if ((tx * T + i) % 3 === 0) { x.fillStyle = '#5e5038'; x.fillRect(px + i, yy, 1, 1); x.fillStyle = '#8c7a58'; } }
+            if ((tx + ty) % 2 === 0) {
+              const sx = px + 6, sy = py + T + 3;
+              x.fillStyle = C.paper;
+              [[0, 0], [1, 1], [0, 2], [1, 3], [0, 4], [1, 5]].forEach(([a, b]) => x.fillRect(sx + a, sy + b, 2, 1));
+            }
+          }
+        }
         if (up) {
+          x.fillStyle = 'rgba(80,60,110,0.25)'; x.fillRect(px, py + 3, T, 4);
           x.fillStyle = C.lip; x.fillRect(px, py, T, 3);
           x.fillStyle = C.lipHi; x.fillRect(px, py, T, 1);
           x.fillStyle = C.lip;
           for (let i = 0; i < 5; i++) x.fillRect(px + ((r() * 16) | 0), py + 3, 1, 1 + ((r() * 2) | 0));
-          x.fillStyle = C.moss;
-          for (let i = 0; i < 3; i++) { const gx = px + ((r() * 15) | 0); x.fillRect(gx, py - 1, 1, 1); if (r() < 0.5) x.fillRect(gx + 1, py - 2, 1, 2); }
+          for (let i = 0; i < 4; i++) {
+            const gx = px + ((r() * 15) | 0), hgt = 1 + ((r() * 3) | 0);
+            x.fillStyle = r() < 0.5 ? C.moss : '#55305c'; x.fillRect(gx, py - hgt, 1, hgt);
+          }
+          // Rote Spinnenlilien (Higanbana)
+          if (r() < 0.22) {
+            const gx = px + 3 + ((r() * 10) | 0), hh = 4 + ((r() * 3) | 0);
+            x.fillStyle = '#2f3d32'; x.fillRect(gx, py - hh, 1, hh);
+            const fy = py - hh - 1;
+            x.fillStyle = '#e0283c';
+            [[0, 0], [-1, 0], [1, 0], [0, -1], [-2, -1], [2, -1], [-1, 1], [1, 1]].forEach(([a, b]) => x.fillRect(gx + a, fy + b, 1, 1));
+            x.fillStyle = '#ff6a74'; x.fillRect(gx - 2, fy - 2, 1, 1); x.fillRect(gx + 2, fy - 2, 1, 1); x.fillRect(gx, fy - 2, 1, 1);
+          }
         }
       } else if (ch === '-') {
         x.fillStyle = C.wood; x.fillRect(px, py, T, 5);

@@ -29,7 +29,7 @@
   game.start = function () {
     game.state = 'play'; game.time = 0; game.deaths = 0; game.clearT = 0;
     for (const e of L.ents) if (e.type === 'check') { e.on = false; e.t = 0; }
-    game.check = { x: L.start.x, y: L.start.y };
+    game.check = { x: L.start.x, y: L.start.by - P.h };
     F.reset();
     P.spawn(game.check.x, game.check.y);
     snapCam();
@@ -170,10 +170,17 @@
   function drawTitle() {
     ctx.fillStyle = 'rgba(5,3,12,0.35)'; ctx.fillRect(0, 0, G.W, G.H);
     const bob = Math.round(Math.sin(game.t * 2) * 1);
-    G.text(ctx, 'KUNAI', G.W / 2, 44 + bob, C.red, { scale: 5, align: 'center', shadow: '#2a0610' });
-    ctx.fillStyle = C.red; ctx.fillRect(G.W / 2 - 50, 76, 100, 1);
-    G.text(ctx, 'WORKING TITLE  -  PROTOTYPE STEP 1', G.W / 2, 82, C.uiDim, { align: 'center' });
-    if (Math.floor(game.t * 2) % 2 === 0) G.text(ctx, 'CLICK OR PRESS ANY KEY', G.W / 2, 112, C.paper, { align: 'center' });
+    const wag = Math.sin(game.t * 2.4) * 0.35;
+    const tail = [0, 1, 2, 3, 4, 5].map((i) => ({ x: -3 - 2.3 * i, y: -8 + 0.8 * i - 0.42 * i * i + wag * i * 0.4 }));
+    const ribbon = [0, 1, 2, 3].map((i) => ({ x: -5 - 1.2 * i, y: -16 + 1.1 * i + Math.sin(game.t * 3 + i) * 0.4 }));
+    const fox = G.foxCanvas(1, G.foxPose('idle', game.t), { tail, ribbon, blink: (game.t % 3.5) > 3.35 });
+    ctx.fillStyle = 'rgba(255,90,110,0.08)';
+    ctx.beginPath(); ctx.arc(52, 96, 40, 0, Math.PI * 2); ctx.fill();
+    ctx.drawImage(fox, 52 - G.foxCanvas.OX * 2, 128 - G.foxCanvas.OY * 2 + bob, fox.width * 2, fox.height * 2);
+    G.text(ctx, 'KUNAI', G.W / 2 + 20, 44 + bob, C.red, { scale: 5, align: 'center', shadow: '#2a0610' });
+    ctx.fillStyle = C.red; ctx.fillRect(G.W / 2 - 30, 76, 100, 1);
+    G.text(ctx, 'WORKING TITLE  -  PROTOTYPE', G.W / 2 + 20, 82, C.uiDim, { align: 'center' });
+    if (Math.floor(game.t * 2) % 2 === 0) G.text(ctx, 'CLICK OR PRESS ANY KEY', G.W / 2 + 20, 108, C.paper, { align: 'center' });
     G.text(ctx, 'A/D MOVE   SPACE JUMP   MOUSE AIM', G.W / 2, 140, C.ui, { align: 'center' });
     G.text(ctx, 'LMB / J THROW KUNAI   RMB / K / SHIFT TELEPORT', G.W / 2, 150, C.ui, { align: 'center' });
     G.text(ctx, 'R RESTART AT CHECKPOINT   ESC PAUSE', G.W / 2, 160, C.uiDim, { align: 'center' });

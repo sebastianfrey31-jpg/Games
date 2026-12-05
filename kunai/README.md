@@ -1,7 +1,7 @@
 # Kunai (Arbeitstitel)
 
 Schneller 2D-Pixel-Plattformer in fernöstlicher Fantasy-Welt. Du wirfst ein Kunai und teleportierst dich dorthin.
-Eigenes Spiel, inspiriert vom Spielgefühl von INARI.
+Du spielst ein weißes Fuchsmädchen mit Schweif und roter Schleife. Eigenes Spiel, inspiriert vom Spielgefühl von INARI.
 
 **Stand: Schritt 1** – Bewegung, Wandsprung, Kunai werfen und teleportieren, ein Testlevel.
 
@@ -30,7 +30,7 @@ Eigenes Spiel, inspiriert vom Spielgefühl von INARI.
 ## Aufbau
 - `js/core.js` Grundlagen und Pixel-Schrift
 - `js/input.js` Tastatur, Maus, Controller
-- `js/sprites.js` Pixel-Sprites
+- `js/sprites.js` Fuchsmädchen (Pixel-Kopf/Körper, Posen für Arme/Beine, Schweif-Physik)
 - `js/fx.js` Partikel, Nachbilder, Screenshake
 - `js/bg.js` Parallax-Hintergrund
 - `js/map.js` Testlevel als Text-Karte
