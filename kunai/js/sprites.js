@@ -9,7 +9,7 @@
     run: { file: 'run', n: 8, ms: 70, loop: true, ax: 28 },
     jump: { file: 'jump', n: 3, ms: 90, loop: false, ax: 30 },
     fall: { file: 'fall', n: 3, ms: 100, loop: true, ax: 33 },
-    wall: { file: 'wall_slide', n: 2, ms: 150, loop: true, ax: 44 },
+    wall: { file: 'wall_slide', n: 2, ms: 150, loop: true, ax: 50, h: 68, base: 59 },
     throw: { file: 'throw', n: 6, ms: 60, loop: false, ax: 25 },
   };
   for (const a of Object.values(ANIMS)) {
@@ -28,20 +28,20 @@
   G.drawFox = function (ctx, ox, oy, face, name, t) {
     const a = ANIMS[name] || ANIMS.idle;
     if (!a.img.complete || !a.img.naturalWidth) return;
-    const i = frameIndex(a, t);
-    const x = Math.round(ox), y = Math.round(oy) - BASE - 1;
+    const i = frameIndex(a, t), fh = a.h || FH;
+    const x = Math.round(ox), y = Math.round(oy) - (a.base || BASE) - 1;
     if (face < 0) {
       ctx.save(); ctx.translate(x + a.ax, y); ctx.scale(-1, 1);
-      ctx.drawImage(a.img, i * FW, 0, FW, FH, 0, 0, FW, FH);
+      ctx.drawImage(a.img, i * FW, 0, FW, fh, 0, 0, FW, fh);
       ctx.restore();
-    } else ctx.drawImage(a.img, i * FW, 0, FW, FH, x - a.ax, y, FW, FH);
+    } else ctx.drawImage(a.img, i * FW, 0, FW, fh, x - a.ax, y, FW, fh);
   };
   // Kopie in eigene Leinwand (für Nachbilder/Titel), optional einfarbig. Füße bei (OX, OY).
-  const OX = 40, OY = 60;
+  const OX = 40, OY = 66;
   G.foxCanvas = function (face, name, t, tint) {
-    const k = G.canvas(80, 64);
+    const k = G.canvas(80, 70);
     G.drawFox(k.x, OX, OY, face, name, t);
-    if (tint) { k.x.globalCompositeOperation = 'source-in'; k.x.fillStyle = tint; k.x.fillRect(0, 0, 80, 64); }
+    if (tint) { k.x.globalCompositeOperation = 'source-in'; k.x.fillStyle = tint; k.x.fillRect(0, 0, 80, 70); }
     return k.c;
   };
   G.foxCanvas.OX = OX; G.foxCanvas.OY = OY;

@@ -73,74 +73,127 @@
       L.depth[y][x2] = Math.min(L.depth[y][x2], m + 1);
     }
     const k = G.canvas(L.pw, L.ph), x = k.x, r = G.rng(99);
+    const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) >>> 0; h = ((h ^ (h >>> 13)) * 1274126177) >>> 0; return (h ^ (h >>> 16)) / 4294967296; };
+    const BR = ['#272039', '#29223d', '#252037', '#2b2441', '#28213b'];
+    const GR = { dk: '#1c3534', md: '#2c5248', hi: '#4a8670', tip: '#6fb08c' };
+    // Pass 1: Steinmauerwerk mit einzeln schattierten Steinen
+    for (let ty = 0; ty < L.h; ty++) for (let tx = 0; tx < L.w; tx++) {
+      if (L.grid[ty][tx] !== '#') continue;
+      const px = tx * T, py = ty * T;
+      for (let row = 0; row < 2; row++) {
+        const gy = ty * 2 + row, y0 = py + row * 8, shift = (gy % 2) * 8;
+        for (let sx = 0; sx < T;) {
+          const wx = px + sx, id = Math.floor((wx + shift) / 16), bEnd = id * 16 - shift + 16;
+          const w = Math.min(T - sx, bEnd - wx);
+          const h1 = hash(id, gy);
+          x.fillStyle = BR[(h1 * BR.length) | 0]; x.fillRect(wx, y0, w, 8);
+          x.fillStyle = 'rgba(150,130,200,0.10)'; x.fillRect(wx, y0, w, 1);
+          if (wx === id * 16 - shift) { x.fillStyle = 'rgba(150,130,200,0.08)'; x.fillRect(wx, y0, 1, 7); }
+          x.fillStyle = '#130f1f'; x.fillRect(wx, y0 + 7, w, 1);
+          if (wx + w === bEnd) { x.fillRect(wx + w - 1, y0, 1, 8); }
+          x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(wx, y0 + 6, w, 1);
+          if (h1 > 0.86 && w > 6) { // Riss
+            x.fillStyle = '#16111f'; const cx0 = wx + 2 + ((h1 * 97) % (w - 4)) | 0;
+            x.fillRect(cx0, y0 + 1, 1, 2); x.fillRect(cx0 + 1, y0 + 3, 1, 2); x.fillRect(cx0, y0 + 5, 1, 1);
+          }
+          if (h1 < 0.025) { x.fillStyle = 'rgba(60,100,90,0.22)'; x.fillRect(wx + 1, y0 + 4, Math.min(4, w - 1), 2); }
+          sx += w;
+        }
+      }
+      for (let i = 0; i < 4; i++) { x.fillStyle = r() < 0.5 ? 'rgba(170,150,220,0.10)' : 'rgba(0,0,0,0.22)'; x.fillRect(px + ((r() * 15) | 0), py + ((r() * 15) | 0), 1, 1); }
+      const dd = L.depth[ty][tx];
+      if (dd >= 2) { x.fillStyle = 'rgba(8,5,16,' + [0, 0, 0.2, 0.36, 0.5][Math.min(4, dd)] + ')'; x.fillRect(px, py, T, T); }
+      const up = ty > 0 && !L.solid(tx, ty - 1), dn = ty < L.h - 1 && !L.solid(tx, ty + 1);
+      const lf = !L.solid(tx - 1, ty), rt = !L.solid(tx + 1, ty);
+      if (lf) { x.fillStyle = '#0d0a16'; x.fillRect(px, py, 1, T); x.fillStyle = 'rgba(170,150,230,0.16)'; x.fillRect(px + 1, py, 1, T); }
+      if (rt) { x.fillStyle = '#0d0a16'; x.fillRect(px + T - 1, py, 1, T); x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(px + T - 2, py, 1, T); }
+      if (dn) { x.fillStyle = '#0d0a16'; x.fillRect(px, py + T - 1, T, 1); x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(px, py + T - 3, T, 2); }
+    }
+    // Pass 2: Bewuchs (Gras oben, Moos unter Decken, Ranken an Wänden)
     for (let ty = 0; ty < L.h; ty++) for (let tx = 0; tx < L.w; tx++) {
       const ch = L.grid[ty][tx], px = tx * T, py = ty * T;
       if (ch === '#') {
-        x.fillStyle = C.stone; x.fillRect(px, py, T, T);
-        x.fillStyle = C.stoneDk;
-        for (let row = 0; row < 2; row++) {
-          x.fillRect(px, py + row * 8 + 7, T, 1);
-          const j = ((tx + ty * 2 + row) % 2) ? 4 : 11;
-          x.fillRect(px + j, py + row * 8, 1, 7);
-        }
-        for (let i = 0; i < 3; i++) {
-          x.fillStyle = r() < 0.5 ? C.stoneHi : C.stoneDk;
-          x.fillRect(px + ((r() * 15) | 0), py + ((r() * 15) | 0), 1, 1);
-        }
         const up = ty > 0 && !L.solid(tx, ty - 1), dn = ty < L.h - 1 && !L.solid(tx, ty + 1);
         const lf = !L.solid(tx - 1, ty), rt = !L.solid(tx + 1, ty);
-        // Tiefe: je weiter von Luft entfernt, desto dunkler
-        const dd = L.depth[ty][tx];
-        if (dd >= 2) { x.fillStyle = 'rgba(8,6,16,' + [0, 0, 0.16, 0.3, 0.42][Math.min(4, dd)] + ')'; x.fillRect(px, py, T, T); }
-        if (lf) { x.fillStyle = C.edge; x.fillRect(px, py, 1, T); x.fillStyle = C.stoneHi; x.fillRect(px + 1, py, 1, T); }
-        if (rt) { x.fillStyle = C.edge; x.fillRect(px + T - 1, py, 1, T); }
-        if (dn) {
-          x.fillStyle = C.edge; x.fillRect(px, py + T - 2, T, 2);
-          // Heilige Seile mit Papierstreifen unter Decken
-          if (ty > 0 && L.solid(tx, ty - 1)) {
-            x.fillStyle = '#8c7a58';
-            for (let i = 0; i < T; i++) { const yy = py + T + Math.round(Math.sin((tx * T + i) / 9) * 1 + 1); x.fillRect(px + i, yy, 1, 2); if ((tx * T + i) % 3 === 0) { x.fillStyle = '#5e5038'; x.fillRect(px + i, yy, 1, 1); x.fillStyle = '#8c7a58'; } }
-            if ((tx + ty) % 2 === 0) {
-              const sx = px + 6, sy = py + T + 3;
-              x.fillStyle = C.paper;
-              [[0, 0], [1, 1], [0, 2], [1, 3], [0, 4], [1, 5]].forEach(([a, b]) => x.fillRect(sx + a, sy + b, 2, 1));
+        if (up) {
+          x.fillStyle = GR.dk; x.fillRect(px, py, T, 4);
+          x.fillStyle = GR.md; x.fillRect(px, py, T, 2);
+          x.fillStyle = GR.hi; for (let i = 0; i < T; i++) if (hash(px + i, 7) < 0.45) x.fillRect(px + i, py, 1, 1);
+          // Überhängendes Gras
+          x.fillStyle = GR.dk;
+          for (let i = 0; i < T; i++) { const hh = (hash(px + i, 11) * 4) | 0; if (hh > 1) x.fillRect(px + i, py + 4, 1, hh - 1); }
+          if (lf) { x.fillStyle = GR.md; x.fillRect(px - 1, py, 1, 3); x.fillStyle = GR.dk; x.fillRect(px - 1, py + 3, 1, 3 + ((hash(tx, ty) * 4) | 0)); }
+          if (rt) { x.fillStyle = GR.md; x.fillRect(px + T, py, 1, 3); x.fillStyle = GR.dk; x.fillRect(px + T, py + 3, 1, 3 + ((hash(ty, tx) * 4) | 0)); }
+          // Hintere Grashalme (statisch, dunkler)
+          for (let i = 0; i < 6; i++) {
+            const gx = px + ((hash(px + i * 3, ty) * 16) | 0), hh = 1 + ((hash(gx, i) * 4) | 0);
+            x.fillStyle = hash(gx, 3) < 0.5 ? '#1f3d3a' : '#284a44'; x.fillRect(gx, py - hh, 1, hh);
+          }
+          // Rote Spinnenlilien
+          if (r() < 0.2) {
+            const gx = px + 3 + ((r() * 10) | 0), hh = 5 + ((r() * 3) | 0);
+            x.fillStyle = '#1f3a2e'; x.fillRect(gx, py - hh, 1, hh);
+            x.fillStyle = '#2c5240'; x.fillRect(gx - 1, py - 2, 1, 2); x.fillRect(gx + 1, py - 3, 1, 2);
+            const fy = py - hh - 1;
+            x.fillStyle = '#b81e33';
+            [[0, 0], [-1, 0], [1, 0], [0, -1], [-1, 1], [1, 1]].forEach(([a, b]) => x.fillRect(gx + a, fy + b, 1, 1));
+            x.fillStyle = '#ff4d5e';
+            [[-2, -1], [2, -1], [-3, -2], [3, -2], [0, -2], [-2, 1], [2, 1]].forEach(([a, b]) => x.fillRect(gx + a, fy + b, 1, 1));
+            x.fillStyle = '#ffb0b8'; x.fillRect(gx - 3, fy - 3, 1, 1); x.fillRect(gx + 3, fy - 3, 1, 1); x.fillRect(gx, fy - 3, 1, 1);
+          }
+          if (r() < 0.08) { // kleiner Stein
+            const gx = px + 2 + ((r() * 11) | 0);
+            x.fillStyle = '#3d3552'; x.fillRect(gx, py - 2, 3, 2); x.fillStyle = '#5a5076'; x.fillRect(gx, py - 2, 2, 1);
+          }
+        }
+        if (dn && ty > 0) {
+          for (let i = 0; i < T; i++) {
+            const hh = (hash(px + i, ty * 5) * 10) | 0;
+            if (hh > 5) { x.fillStyle = '#1b302f'; x.fillRect(px + i, py + T, 1, hh - 4); x.fillStyle = '#2c5248'; x.fillRect(px + i, py + T + hh - 5, 1, 1); }
+          }
+          if (L.solid(tx, ty - 1) && (tx % 3) !== 0) {
+            // Heiliges Seil (Shimenawa) mit Papierstreifen
+            for (let i = 0; i < T; i++) {
+              const yy = py + T + 1 + Math.round(Math.sin((tx * T + i) / 10) * 1.2 + 1);
+              x.fillStyle = '#9c8658'; x.fillRect(px + i, yy, 1, 2);
+              if ((tx * T + i) % 3 === 0) { x.fillStyle = '#5e4d32'; x.fillRect(px + i, yy + 1, 1, 1); }
+            }
+            if (tx % 2 === 0) {
+              const sx = px + 7, sy = py + T + 4;
+              x.fillStyle = '#efe4cc';
+              [[0, 0], [1, 1], [0, 2], [1, 3], [0, 4], [1, 5], [0, 6]].forEach(([a, b]) => x.fillRect(sx + a, sy + b, 2, 1));
             }
           }
         }
-        if (up) {
-          x.fillStyle = 'rgba(80,60,110,0.25)'; x.fillRect(px, py + 3, T, 4);
-          x.fillStyle = C.lip; x.fillRect(px, py, T, 3);
-          x.fillStyle = C.lipHi; x.fillRect(px, py, T, 1);
-          x.fillStyle = C.lip;
-          for (let i = 0; i < 5; i++) x.fillRect(px + ((r() * 16) | 0), py + 3, 1, 1 + ((r() * 2) | 0));
-          for (let i = 0; i < 4; i++) {
-            const gx = px + ((r() * 15) | 0), hgt = 1 + ((r() * 3) | 0);
-            x.fillStyle = r() < 0.5 ? C.moss : '#55305c'; x.fillRect(gx, py - hgt, 1, hgt);
-          }
-          // Rote Spinnenlilien (Higanbana)
-          if (r() < 0.22) {
-            const gx = px + 3 + ((r() * 10) | 0), hh = 4 + ((r() * 3) | 0);
-            x.fillStyle = '#2f3d32'; x.fillRect(gx, py - hh, 1, hh);
-            const fy = py - hh - 1;
-            x.fillStyle = '#e0283c';
-            [[0, 0], [-1, 0], [1, 0], [0, -1], [-2, -1], [2, -1], [-1, 1], [1, 1]].forEach(([a, b]) => x.fillRect(gx + a, fy + b, 1, 1));
-            x.fillStyle = '#ff6a74'; x.fillRect(gx - 2, fy - 2, 1, 1); x.fillRect(gx + 2, fy - 2, 1, 1); x.fillRect(gx, fy - 2, 1, 1);
+        if ((lf || rt) && !up && hash(tx, ty * 3) < 0.25) {
+          const vx = lf ? px - 1 : px + T, len = 6 + ((hash(ty, tx * 7) * 14) | 0);
+          for (let i = 0; i < len; i++) {
+            x.fillStyle = '#1f3a36'; x.fillRect(vx, py + i, 1, 1);
+            if (i % 4 === 2) { x.fillStyle = '#3c6e5c'; x.fillRect(vx + (lf ? -1 : 1), py + i, 1, 1); }
           }
         }
       } else if (ch === '-') {
-        x.fillStyle = C.wood; x.fillRect(px, py, T, 5);
-        x.fillStyle = C.woodHi; x.fillRect(px, py, T, 1);
-        x.fillStyle = C.woodDk; x.fillRect(px, py + 4, T, 1); x.fillRect(px + 7, py + 1, 1, 3);
-        x.fillStyle = '#2a120e'; x.fillRect(px + 3, py + 2, 1, 1); x.fillRect(px + 12, py + 2, 1, 1);
-        if (L.at(tx - 1, ty) !== '-') { x.fillStyle = C.woodDk; x.fillRect(px + 1, py + 5, 2, 4); x.fillRect(px + 2, py + 9, 1, 3); }
-        if (L.at(tx + 1, ty) !== '-') { x.fillStyle = C.woodDk; x.fillRect(px + 13, py + 5, 2, 4); x.fillRect(px + 13, py + 9, 1, 3); }
+        x.fillStyle = '#3a2028'; x.fillRect(px, py, T, 5);
+        x.fillStyle = '#6b3d33'; x.fillRect(px, py, T, 1);
+        x.fillStyle = '#52302c'; x.fillRect(px, py + 1, T, 2);
+        x.fillStyle = '#8e1f2e'; x.fillRect(px, py + 4, T, 1);
+        x.fillStyle = '#241318'; x.fillRect(px + 5, py + 1, 1, 3); x.fillRect(px + 11, py + 1, 1, 3);
+        x.fillStyle = '#c9a25c'; x.fillRect(px + 2, py + 2, 1, 1); x.fillRect(px + 13, py + 2, 1, 1);
+        if (L.at(tx - 1, ty) !== '-') { x.fillStyle = '#241318'; x.fillRect(px, py + 5, 2, 7); x.fillStyle = '#8e1f2e'; x.fillRect(px, py + 5, 1, 7); }
+        if (L.at(tx + 1, ty) !== '-') { x.fillStyle = '#241318'; x.fillRect(px + 14, py + 5, 2, 7); x.fillStyle = '#8e1f2e'; x.fillRect(px + 15, py + 5, 1, 7); }
+        x.fillStyle = '#7a6a48';
+        for (let i = 0; i < T; i++) x.fillRect(px + i, py + 6 + Math.round(Math.sin(i / 16 * Math.PI) * 2), 1, 1);
       } else if (ch === '^') {
-        x.fillStyle = C.metalDk; x.fillRect(px, py + 15, T, 1);
-        const hs = [3, 7, 6, 2], cs = [C.metalDk, C.metalHi, C.metal, C.metalDk];
-        for (let s = 0; s < 4; s++) for (let j = 0; j < 4; j++) {
-          x.fillStyle = cs[j]; x.fillRect(px + s * 4 + j, py + 16 - hs[j], 1, hs[j]);
+        x.fillStyle = '#100b18'; x.fillRect(px, py + 13, T, 3);
+        for (let s = 0; s < 4; s++) {
+          const bx = px + s * 4, h = 6 + ((hash(tx * 4 + s, 3) * 3) | 0);
+          for (let j = 0; j < h; j++) {
+            const w = Math.max(1, Math.round(3 * (1 - j / h)));
+            x.fillStyle = j > h - 3 ? '#e8e4f0' : '#8d92aa'; x.fillRect(bx, py + 15 - j, w, 1);
+            x.fillStyle = '#3b3e52'; x.fillRect(bx + w, py + 15 - j, 1, 1);
+          }
+          if (hash(tx, s) < 0.3) { x.fillStyle = '#7a1426'; x.fillRect(bx + 1, py + 15 - h + 2, 1, 2); }
         }
-        x.fillStyle = '#9e2033'; x.fillRect(px + 1 + ((r() * 14) | 0), py + 10, 1, 1);
       }
     }
     L.tiles = k.c;

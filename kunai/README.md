@@ -36,6 +36,7 @@ Auflösung: 480×270 Pixel, skaliert auf den Bildschirm.
 - `js/fx.js` Partikel, Nachbilder, Screenshake
 - `js/bg.js` Parallax-Hintergrund
 - `js/map.js` Testlevel als Text-Karte
-- `js/level.js` Kacheln, Kollision, Objekte
+- `js/level.js` Kacheln (schattierte Steine, Gras, Moos, Ranken), Kollision, Objekte
+- `js/deco.js` Kulisse: Tempel, Torii, Pagode, Kirschbaum, Papierlaternen, Licht und Schatten, Glühwürmchen, Mondstrahlen, Vordergrund
 - `js/player.js` Spielfigur und Kunai
 - `js/main.js` Spielschleife, Kamera, HUD

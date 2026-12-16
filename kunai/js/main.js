@@ -1,7 +1,7 @@
 'use strict';
 // Spielschleife, Kamera, Zustände (Titel, Spiel, Pause, Ziel) und HUD.
 (function () {
-  const I = G.input, L = G.level, P = G.player, K = G.kunai, F = G.fx, B = G.bg, C = G.COL;
+  const Dc = G.deco, I = G.input, L = G.level, P = G.player, K = G.kunai, F = G.fx, B = G.bg, C = G.COL;
   const screen = document.getElementById('screen');
   const sctx = screen.getContext('2d');
   const buf = G.canvas(G.W, G.H), ctx = buf.x;
@@ -25,6 +25,7 @@
 
   B.build();
   L.load(G.MAP_TEST);
+  Dc.build();
 
   game.start = function () {
     game.state = 'play'; game.time = 0; game.deaths = 0; game.clearT = 0;
@@ -118,23 +119,34 @@
     const cx = Math.round(cam.x) - sh.x, cy = Math.round(cam.y) - sh.y;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     B.draw(ctx, cam, game.t);
+    Dc.drawRays(ctx, cam, game.t);
 
     ctx.setTransform(1, 0, 0, 1, -cx, -cy);
+    ctx.drawImage(Dc.back, 0, 0);
+    Dc.drawHanging(ctx, game.t);
     L.drawGlow(ctx, game.t);
+    Dc.drawHangingGlow(ctx, game.t);
     ctx.drawImage(L.tiles, 0, 0);
     L.drawEnts(ctx, game.t);
-    if (game.state !== 'title') {
+    const playing = game.state !== 'title';
+    if (playing) {
       P.drawAim(ctx);
       F.drawGhosts(ctx);
       K.draw(ctx);
       P.draw(ctx);
     }
+    Dc.drawGrass(ctx, game.t, { x: cx, y: cy }, playing ? P : null);
     F.drawParts(ctx);
-    L.drawSignText(ctx);
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    Dc.drawLighting(ctx, { x: cx, y: cy }, game.t, playing ? P : null, K, L.ents);
+    Dc.drawFlies(ctx, { x: cx, y: cy }, game.t);
     B.drawPetals(ctx, game.t);
+    Dc.drawForeground(ctx, { x: cx, y: cy }, game.t);
     ctx.drawImage(B.vignette, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, -cx, -cy);
+    L.drawSignText(ctx);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (F.flash > 0) { ctx.globalAlpha = F.flash * 0.6; ctx.fillStyle = F.flashCol; ctx.fillRect(0, 0, G.W, G.H); ctx.globalAlpha = 1; }
 
     if (game.state === 'title') drawTitle();
@@ -238,7 +250,6 @@
     render();
     requestAnimationFrame(frame);
   }
-  snapCam();
   requestAnimationFrame(frame);
   G.debug = { tick, render, view };
 })();
