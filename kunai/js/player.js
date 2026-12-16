@@ -6,7 +6,7 @@
   const G_UP = 980, G_DOWN = 1250, MAX_FALL = 330, SLIDE = 55;
   const K_SPEED = 470, K_LIFE = 0.48;
 
-  const P = G.player = { w: 8, h: 26, tail: [], ribbon: [] };
+  const P = G.player = { w: 8, h: 34, tail: [], ribbon: [] };
   const K = G.kunai = { state: 'none' };
 
   P.spawn = function (x, y) {
@@ -136,7 +136,7 @@
     if (I.pressed('throw') && P.throwCd <= 0) {
       const d = I.aim(P.cx(), P.cy(), P.face, G.cam);
       K.throw(P.cx(), P.cy(), d.x, d.y);
-      P.throwCd = 0.12; P.throwT = 0.18; P.aimX = d.x; P.aimY = d.y;
+      P.throwCd = 0.12; P.throwT = G.foxDur('throw'); P.aimX = d.x; P.aimY = d.y;
       if (Math.abs(d.x) > 0.2) P.face = Math.sign(d.x);
     }
     if (I.pressed('tele')) K.teleport();
@@ -187,10 +187,13 @@
     P.ribbon.forEach((p, i) => { p.x = p.px = -f * (6 + 1.4 * i); p.y = p.py = -28 + 1.7 * i; });
   };
 
-  P.drawFace = () => (P.anim === 'wall' ? -P.wallDir : P.face);
-  P.pose = () => G.foxPose(P.anim, P.animT, { throwT: P.throwT, aimX: P.aimX * P.drawFace(), aimY: P.aimY });
-  P.chainOpts = () => ({ tail: P.tail, ribbon: P.ribbon, blink: P.blinkT < 0 });
-  P.snapshot = (tint) => G.foxCanvas(P.drawFace(), P.pose(), P.chainOpts(), tint);
+  P.drawFace = () => (P.anim === 'wall' ? P.wallDir : P.face);
+  // Welche Animation gerade sichtbar ist (Wurf überlagert Stehen/Laufen)
+  P.visual = () => {
+    if (P.throwT > 0 && (P.anim === 'idle' || P.anim === 'run')) return { name: 'throw', t: G.foxDur('throw') - P.throwT };
+    return { name: P.anim, t: P.animT };
+  };
+  P.snapshot = (tint) => { const v = P.visual(); return G.foxCanvas(P.drawFace(), v.name, v.t, tint); };
 
   P.draw = function (ctx) {
     if (P.dead) return;
@@ -198,7 +201,7 @@
     if (P.hover > 0.1) {
       const c = P.snapshot('#fff6e6');
       ctx.drawImage(c, ox - G.foxCanvas.OX, oy - G.foxCanvas.OY);
-    } else G.drawFox(ctx, ox, oy, P.drawFace(), P.pose(), P.chainOpts());
+    } else { const v = P.visual(); G.drawFox(ctx, ox, oy, P.drawFace(), v.name, v.t); }
   };
 
   // ---------- Kunai ----------

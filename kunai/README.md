@@ -32,7 +32,7 @@ Auflösung: 480×270 Pixel, skaliert auf den Bildschirm.
 ## Aufbau
 - `js/core.js` Grundlagen und Pixel-Schrift
 - `js/input.js` Tastatur, Maus, Controller
-- `js/sprites.js` Fuchsmädchen: wird aus Formen in 4-facher Auflösung gezeichnet und auf Pixel heruntergerechnet (Schattierung, farbige Umrisse), Posen per Gelenken, Schweif-Physik
+- `js/sprites.js` lädt die Sprite-Sheets der Figur aus `art/` (64×64 pro Bild, Pixel-Art erstellt mit CellCog nach `art/fox_reference.png`)
 - `js/fx.js` Partikel, Nachbilder, Screenshake
 - `js/bg.js` Parallax-Hintergrund
 - `js/map.js` Testlevel als Text-Karte

@@ -173,7 +173,7 @@
     const wag = Math.sin(game.t * 2.4) * 0.35;
     const tail = [0, 1, 2, 3, 4, 5].map((i) => ({ x: -4 - 3 * i, y: -14 + 1.0 * i - 0.5 * i * i + wag * i * 0.5 }));
     const ribbon = [0, 1, 2, 3].map((i) => ({ x: -6 - 1.4 * i, y: -28 + 1.7 * i + Math.sin(game.t * 3 + i) * 0.5 }));
-    const fox = G.foxCanvas(1, G.foxPose('idle', game.t), { tail, ribbon, blink: (game.t % 3.5) > 3.35 });
+    const fox = G.foxCanvas(1, 'idle', game.t);
     ctx.fillStyle = 'rgba(255,90,110,0.08)';
     ctx.beginPath(); ctx.arc(100, 140, 62, 0, Math.PI * 2); ctx.fill();
     ctx.drawImage(fox, 100 - G.foxCanvas.OX * 3, 200 - G.foxCanvas.OY * 3 + bob, fox.width * 3, fox.height * 3);
