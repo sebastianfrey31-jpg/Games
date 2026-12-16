@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kunai – Figur-Varianten</title>
+<style>
+/* VOICE: ruhige Auswahl-Galerie, die Figuren stehen im Mittelpunkt
+   IDEA: wie eine Sprite-Auswahl in einem Spielmenü
+   PICTURE: jede Variante läuft animiert auf Nachthimmel-Grund
+   COLOUR and TYPE: Nacht-Violett, Rot als Akzent, Systemschrift
+   LAYOUT: Raster aus Karten, auf dem Handy eine Spalte */
+:root{color-scheme:dark;--bg:#0d0a18;--card:#17122a;--ink:#ece6f4;--dim:#9a90b4;--red:#e0283c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+header{padding:24px max(5vw,16px) 8px}
+h1{font-size:32px;line-height:1.1;margin:0 0 6px}
+p{margin:0;color:var(--dim)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;padding:12px max(5vw,16px)}
+.ctl button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #3a2f5a;background:#1d1733;color:var(--ink);font:inherit;cursor:pointer}
+.ctl button[aria-pressed=true]{background:var(--red);border-color:var(--red)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px;padding:8px max(5vw,16px) 40px}
+.card{background:var(--card);border:2px solid transparent;border-radius:14px;padding:10px;cursor:pointer}
+.card.sel{border-color:var(--red)}
+.card canvas{width:100%;aspect-ratio:2/1.15;image-rendering:pixelated;background:linear-gradient(#1b1236,#2a1840);border-radius:8px;display:block}
+.card h2{font-size:17px;margin:10px 2px 2px}
+.card span{font-size:14px;color:var(--dim)}
+#pick{padding:0 max(5vw,16px) 8px;color:var(--ink)}
+</style>
+</head>
+<body>
+<header>
+<h1>Fuchsmädchen – Varianten</h1>
+<p>Tipp eine Karte an, um sie zu markieren. Sag mir dann im Chat den Namen deiner Lieblingsvariante.</p>
+</header>
+<div class="ctl" id="ctl"></div>
+<div id="pick"></div>
+<div class="grid" id="grid"></div>
+<script>
+{
+const V=[
+ ['original','Original','Weißes Haar, Rot und Dunkelblau'],
+ ['kuro_schwarzfuchs','Kuro – Schwarzfuchs','Schwarzes Haar, helle Kleidung'],
+ ['goldfuchs','Goldfuchs','Goldenes Fell, klassischer Kitsune'],
+ ['eis_kitsune','Eis-Kitsune','Hellblau und Türkis, kühl'],
+ ['blutmond','Blutmond','Rosa-silbernes Haar, schwarz-rot'],
+ ['schatten_violett','Schatten-Violett','Violett, mystisch'],
+ ['sakura_pink','Sakura','Rosa Haar, helle Kleidung'],
+ ['umriss_schwarz','Harter Umriss','Original mit schwarzer Außenlinie'],
+ ['umriss_leuchtend','Leuchtender Umriss','Original mit rotem Leucht-Rand'],
+ ['retro_16_farben','Retro 16 Farben','Weniger Farben, klassischer 16-Bit-Look'],
+ ['gameboy','Game Boy','Nur 4 Grüntöne'],
+];
+const A={idle:[6,120],run:[8,70],throw:[6,60],jump:[3,90],fall:[3,100],wall_slide:[2,150]};
+const L={idle:'Stehen',run:'Rennen',throw:'Wurf',jump:'Sprung',fall:'Fallen',wall_slide:'Wand'};
+let anim='run';
+const ctl=document.getElementById('ctl'), grid=document.getElementById('grid'), pick=document.getElementById('pick');
+Object.keys(A).forEach(k=>{const b=document.createElement('button');b.textContent=L[k];b.setAttribute('aria-pressed',k===anim);b.onclick=()=>{anim=k;[...ctl.children].forEach(c=>c.setAttribute('aria-pressed',c===b));};ctl.appendChild(b);});
+const imgs={}, cards=[];
+V.forEach(([id,name,desc])=>{
+  imgs[id]={};
+  Object.keys(A).forEach(k=>{const im=new Image();im.src='art/variants/'+id+'/'+k+'.png';imgs[id][k]=im;});
+  const c=document.createElement('div');c.className='card';
+  const cv=document.createElement('canvas');cv.width=128;cv.height=74;
+  const h=document.createElement('h2');h.textContent=name;
+  const s=document.createElement('span');s.textContent=desc;
+  c.append(cv,h,s);
+  c.onclick=()=>{cards.forEach(o=>o.el.classList.toggle('sel',o.el===c));pick.textContent='Markiert: '+name+' ('+id+')';};
+  grid.appendChild(c);cards.push({el:c,cv,id});
+});
+function frame(t){
+  for(const o of cards){
+    const x=o.cv.getContext('2d');x.imageSmoothingEnabled=false;x.clearRect(0,0,128,74);
+    const [n,ms]=A[anim], im=imgs[o.id][anim];
+    if(!im.complete||!im.naturalWidth) continue;
+    const fh=im.naturalHeight, i=Math.floor(t/ms)%n;
+    x.drawImage(im,i*64,0,64,fh,32,74-fh-2,64,fh);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
